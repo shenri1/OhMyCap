@@ -63,6 +63,9 @@ func (s System) History() *history.Log {
 }
 func (s System) currentFile() string { return filepath.Join(s.State, "ohmycap", "theme") }
 
+// Operations returns what can be undone, newest first.
+func (s System) Operations() ([]history.Operation, error) { return s.History().List() }
+
 // Current returns the name of the theme in use, or "" before the first choice.
 func (s System) Current() string {
 	data, _ := os.ReadFile(s.currentFile())

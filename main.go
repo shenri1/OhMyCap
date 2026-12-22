@@ -8,9 +8,12 @@ import (
 	"runtime/debug"
 	"strings"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/shenri1/ohmycap/internal/apply"
 	"github.com/shenri1/ohmycap/internal/history"
 	"github.com/shenri1/ohmycap/internal/theme"
+	"github.com/shenri1/ohmycap/internal/ui"
 )
 
 // version is set with -ldflags "-X main.version=..."; otherwise it comes from
@@ -28,6 +31,7 @@ func buildVersion() string {
 }
 
 const usage = `Usage:
+  ohmycap                    open the interface
   ohmycap theme list         list the themes; * marks the one in use
   ohmycap theme set NAME     apply a theme
   ohmycap undo [--force]     take back the last change; --force also drops
@@ -62,8 +66,9 @@ func run(args []string) error {
 	}
 	switch strings.Join(args[:min(2, len(args))], " ") {
 	case "":
-		flag.Usage()
-		return nil
+		themes, errs := theme.List(sys.ThemesDir())
+		_, err := tea.NewProgram(ui.New(sys, themes, errs), tea.WithAltScreen()).Run()
+		return err
 	case "theme list":
 		themes, errs := theme.List(sys.ThemesDir())
 		for _, t := range themes {
