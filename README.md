@@ -17,9 +17,19 @@ The target is Fedora 45 with KDE Plasma 6 on Wayland. It is not a package manage
 | KDE: panel, icons, cursor, fonts, effects | done |
 | Debloat and lazymanager | done |
 
-## Build
+## Install
 
-You need the Go version in `go.mod` or newer (`sudo dnf install golang`).
+On Fedora x86_64, this puts the latest release in `~/.local/bin`, after checking its checksum:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/shenri1/OhMyCap/main/install.sh | sh
+```
+
+Run it again to update. To choose the version or the folder, set the variables on the `sh` side of the pipe:
+`... | VERSION=0.1.0 BIN_DIR="$HOME/bin" sh`. The [Releases page](https://github.com/shenri1/OhMyCap/releases) also has an
+`.rpm`, to install with `sudo dnf install ./ohmycap_*.rpm`. No Go is needed for either.
+
+To build it instead, you need the Go version in `go.mod` or newer (`sudo dnf install golang`):
 
 ```sh
 go build -o ohmycap .

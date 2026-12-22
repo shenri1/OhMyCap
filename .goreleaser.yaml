@@ -1,0 +1,26 @@
+version: 2
+project_name: ohmycap
+builds:
+  - env: [CGO_ENABLED=0]
+    goos: [linux]
+    goarch: [amd64] # some of the programs it installs only exist for it
+    ldflags: -s -w -X main.version={{.Version}}
+archives:
+  - formats: [tar.gz]
+    files: [LICENSE, README.md, THIRD_PARTY.md]
+checksum:
+  name_template: checksums.txt
+nfpms:
+  - maintainer: shenri1 <105889529+shenri1@users.noreply.github.com>
+    description: TUI for themes, dotfiles, development tools and settings on Fedora KDE
+    homepage: https://github.com/shenri1/OhMyCap
+    license: MIT
+    section: utils
+    formats: [rpm]
+    contents:
+      - src: LICENSE
+        dst: /usr/share/licenses/ohmycap/LICENSE
+      - src: THIRD_PARTY.md
+        dst: /usr/share/licenses/ohmycap/THIRD_PARTY.md
+changelog:
+  use: github
