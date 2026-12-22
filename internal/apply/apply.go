@@ -17,7 +17,7 @@ import (
 	"github.com/shenri1/ohmycap/internal/theme"
 )
 
-// System is where changes happen. Tests replace the paths and the commands.
+// System is where changes happen: the folders and the commands of this machine.
 type System struct {
 	Config string // ~/.config
 	Data   string // ~/.local/share
