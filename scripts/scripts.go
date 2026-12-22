@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-//go:embed lib.sh languages/*.sh programs/*.sh
+//go:embed lib.sh debloat.sh languages/*.sh programs/*.sh
 var files embed.FS
 
 const sourceLib = `source "$(dirname "$0")/../lib.sh"`
@@ -26,6 +26,17 @@ type Script struct {
 // install, remove or status.
 func (s Script) Command(action string) []string {
 	return []string{"bash", "-c", s.text, s.Name + ".sh", action}
+}
+
+// Debloat returns the text of debloat.sh, to run with "bash -c". It sits beside
+// lib.sh, so its source line differs from the others.
+func Debloat() (string, error) {
+	lib, err := files.ReadFile("lib.sh")
+	if err != nil {
+		return "", err
+	}
+	data, err := files.ReadFile("debloat.sh")
+	return strings.Replace(string(data), `source "$(dirname "$0")/lib.sh"`, string(lib), 1), err
 }
 
 // List returns the scripts of a folder, by file name.
