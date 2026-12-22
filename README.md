@@ -11,11 +11,11 @@ The target is Fedora 45 with KDE Plasma 6 on Wayland. It is not a package manage
 | Stage | |
 | --- | --- |
 | Themes, preview and undo | done |
-| Dotfiles: fish, kitty, Zed, Neovim, btop, fastfetch, Starship | planned |
-| Languages, LSP servers and tree-sitter | planned |
-| Programs: Docker, lazygit, lazydocker, Ollama and others | planned |
-| KDE: panel, icons, cursor, fonts, effects | planned |
-| Debloat and lazymanager | planned |
+| Dotfiles: fish, kitty, Zed, Neovim, btop, fastfetch, Starship | done |
+| Languages, LSP servers and tree-sitter | done |
+| Programs: Docker, lazygit, lazydocker, Ollama and others | done |
+| KDE: panel, icons, cursor, fonts, effects | done |
+| Debloat and lazymanager | done |
 
 ## Build
 
@@ -35,13 +35,64 @@ skipped, and the wallpaper is left alone. There are 27 built in; your own go in 
 | Key | Action |
 | --- | --- |
 | `j` `k` / arrows | Move; the preview follows |
+| `[` `]` / `h` `l` / left, right | Previous, next page |
 | `/` | Filter |
-| `enter` | Apply |
+| `enter` | Apply a theme; on the other pages, turn the entry on or off |
+| `r` | Look at the machine again |
+| `o` | On Programs, open lazymanager from its entry, once it is installed |
 | `z` | Undo the last change |
 | `tab` / `1` `2` | Switch panel |
 | `?` / `q` | Help / quit |
 
-The same from a script: `ohmycap theme list`, `ohmycap theme set nord`, `ohmycap undo`.
+The same from a script:
+
+| Command | Action |
+| --- | --- |
+| `ohmycap theme list` | List the themes; `*` marks the one in use |
+| `ohmycap theme set nord` | Apply a theme |
+| `ohmycap PAGE list` | List a page; `*` marks what is on |
+| `ohmycap PAGE set NAME` | Turn an entry on |
+| `ohmycap PAGE unset NAME` | Turn it off |
+| `ohmycap undo [--force]` | Take back the last change |
+
+On Debloat `set` removes: `ohmycap debloat set kate` uninstalls Kate, and `ohmycap debloat set kate-files` then deletes the files it
+left, for good.
+
+`PAGE` is `dotfiles`, `languages`, `programs`, `kde` or `debloat`. Where the interface would ask a question, the command line
+asks it too; `--yes`, as the last argument, answers it.
+
+## Dotfiles
+
+Writes the configuration of fish, Starship, kitty (with a title bar), Zed, Neovim, btop and fastfetch, and makes Zed open text
+and code files. The programs that take colors follow the theme. Each entry shows the files it writes, and asks before replacing
+one of yours; `z` brings it back. fish can also become your login shell. That is done with `chsh`, which `z` does not cover.
+The programs themselves are installed from Programs.
+
+## Languages
+
+Installs Python, Java, Go, C and C++, D, Node.js (with pnpm) and Rust, each with its language server, for Zed and Neovim to
+share, and tree-sitter. The entry says where everything comes from. Installs are not covered by undo: remove the entry instead.
+Each script in `scripts/languages` also runs by itself: `scripts/languages/go.sh install|remove|status`.
+
+## Programs
+
+Optional programs: Docker, lazydocker, lazygit, lazymanager, a terminal kit (fish, kitty, Neovim, btop, fastfetch), Starship,
+Zed, OpenCode, Claude Code, Hermes Agent, Ollama, Helium, Papirus icons and a Nerd Font. Each entry names its source, including
+third-party repositories and installers. The script gets the terminal, so `sudo`, `dnf` and the installers can ask their own
+questions. Installs are not covered by undo: remove the entry instead. Each script in `scripts/programs` also runs by itself:
+`scripts/programs/docker.sh install|remove|status`.
+
+## KDE
+
+The panel's place, floating and hiding, icon and cursor themes, interface and fixed-width fonts, window borders, effects and
+animation speed. Only what is installed is offered. `z` takes these changes back.
+
+## Debloat
+
+Removes KDE apps and LibreOffice, one at a time. Here `✓` means already removed. Removing the packages and deleting the files
+the app left behind are two separate steps, each with its own question. Konsole can only be removed once kitty is KDE's
+terminal. Neither step is covered by undo: deleted files are gone. Keys, passwords and local mail are never deleted. The script
+behind the removal also runs by itself: `scripts/debloat.sh remove PACKAGE...`.
 
 ## Undo
 

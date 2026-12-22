@@ -4,12 +4,13 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/shenri1/ohmycap/internal/apply"
 	"github.com/shenri1/ohmycap/internal/history"
 	"github.com/shenri1/ohmycap/internal/theme"
 )
@@ -20,26 +21,31 @@ type System interface {
 	Theme(theme.Theme) error
 	Undo(force bool) (history.Operation, error)
 	Operations() ([]history.Operation, error)
+	Pages() []apply.Page
 }
 
 type panel int
 
 const (
-	themesPanel panel = iota
+	mainPanel panel = iota // the current page
 	historyPanel
 	panels
 )
 
 // question is a pending yes or no. While one is open, other keys wait.
 type question struct {
-	text string
-	yes  tea.Cmd
+	text  string
+	doing string // the status while yes runs
+	yes   tea.Cmd
 }
 
 type Model struct {
 	sys    System
 	themes []theme.Theme
 	ops    []history.Operation
+	pages  []apply.Page
+	tab    int         // 0 is Themes, then the pages
+	tabs   []pageState // one for each tab
 	active theme.Theme // colors the interface itself
 
 	width, height int
@@ -55,18 +61,16 @@ type Model struct {
 }
 
 func New(sys System, themes []theme.Theme, problems []error) Model {
-	m := Model{sys: sys, themes: themes}
+	m := Model{sys: sys, themes: themes, pages: sys.Pages()}
+	m.tabs = make([]pageState, len(m.pages)+1)
 	current := sys.Current()
-	m.status = "Pick your theme: enter applies it, z takes it back"
-	if current != "" {
-		m.status = ""
-	}
+	m.status = m.greeting()
 	// Until the first choice the default only colors this window.
 	m.active, _ = theme.Find(themes, theme.Default)
 	if t, ok := theme.Find(themes, current); ok {
 		m.active = t
 	}
-	m.selectTheme(m.active.Name)
+	m.selectName(m.active.Name)
 	m.reloadHistory()
 	if err := errors.Join(problems...); err != nil {
 		m.fail(err)
@@ -108,39 +112,39 @@ func (m *Model) reloadHistory() {
 	m.cursor[historyPanel] = min(m.cursor[historyPanel], max(0, len(ops)-1))
 }
 
-// visible returns the themes that match the filter.
-func (m Model) visible() []theme.Theme {
-	if m.filter == "" {
-		return m.themes
+// matching returns the items whose title has the filter in it.
+func matching[T any](list []T, filter string, title func(T) string) []T {
+	if filter == "" {
+		return list
 	}
-	var out []theme.Theme
-	for _, t := range m.themes {
-		if strings.Contains(strings.ToLower(t.Title), strings.ToLower(m.filter)) {
-			out = append(out, t)
+	var out []T
+	for _, item := range list {
+		if strings.Contains(strings.ToLower(title(item)), strings.ToLower(filter)) {
+			out = append(out, item)
 		}
 	}
 	return out
 }
 
-func (m *Model) selectTheme(name string) {
-	i := slices.IndexFunc(m.visible(), func(t theme.Theme) bool { return t.Name == name })
-	m.cursor[themesPanel] = max(0, i)
+// visible returns the themes that match the filter.
+func (m Model) visible() []theme.Theme {
+	return matching(m.themes, m.filter, func(t theme.Theme) string { return t.Title })
 }
 
 // selected returns the theme under the cursor.
 func (m Model) selected() (theme.Theme, bool) {
 	list := m.visible()
-	if len(list) == 0 {
+	if m.tab != 0 || len(list) == 0 {
 		return theme.Theme{}, false
 	}
-	return list[m.cursor[themesPanel]], true
+	return list[m.cursor[mainPanel]], true
 }
 
 func (m Model) length(p panel) int {
 	if p == historyPanel {
 		return len(m.ops)
 	}
-	return len(m.visible())
+	return len(m.names())
 }
 
 func (m *Model) move(by int) {
@@ -154,6 +158,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case themeApplied:
 		m.busy = false
 		m.reloadHistory()
+		m.stale()
 		if m.sys.Current() == msg.theme.Name {
 			m.active = msg.theme
 		}
@@ -172,9 +177,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			for i, p := range changed.Paths {
 				names[i] = filepath.Base(p)
 			}
-			m.ask = &question{fmt.Sprintf("You edited %s since. Undo and lose those edits?", strings.Join(names, ", ")), m.undo(true)}
+			m.ask = &question{text: fmt.Sprintf("You edited %s since. Undo and lose those edits?", strings.Join(names, ", ")), yes: m.undo(true)}
 		case msg.err != nil:
 			m.fail(msg.err)
+			return m, m.changedPage()
 		default:
 			m.say("Undone: " + msg.op.Title)
 			name := m.sys.Current()
@@ -184,7 +190,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if t, ok := theme.Find(m.themes, name); ok {
 				m.active = t
 			}
+			return m, m.changedPage()
 		}
+	case listed:
+		m.listed(msg)
+	case changed:
+		return m, m.changed(msg)
 	case tea.KeyMsg:
 		return m.key(msg)
 	}
@@ -199,11 +210,12 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case m.busy: // a change is being written; let it finish
 		return m, nil
 	case m.ask != nil:
-		yes := m.ask.yes
+		ask := *m.ask
 		m.ask = nil
 		if key == "y" {
 			m.busy = true
-			return m, yes
+			m.say(ask.doing)
+			return m, ask.yes
 		}
 		m.say("Nothing changed")
 		return m, nil
@@ -224,7 +236,7 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "tab", "shift+tab":
 		m.focus = (m.focus + 1) % panels
 	case "1":
-		m.focus = themesPanel
+		m.focus = mainPanel
 	case "2":
 		m.focus = historyPanel
 	case "j", "down":
@@ -239,15 +251,32 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.move(-m.length(m.focus))
 	case "G", "end":
 		m.move(m.length(m.focus))
-	case "/":
-		m.focus, m.typing = themesPanel, true
-	case "esc":
-		if t, ok := m.selected(); ok || m.filter != "" {
-			m.filter = ""
-			m.selectTheme(t.Name)
+	case "]", "l", "right":
+		return m, m.show(m.tab + 1)
+	case "[", "h", "left":
+		return m, m.show(m.tab - 1)
+	case "r":
+		if m.tab > 0 {
+			m.say("")
+			return m, m.load()
 		}
+	case "o":
+		if e, ok := m.entry(); ok && m.focus == mainPanel && m.opens(e) {
+			m.busy = true
+			return m, tea.ExecProcess(exec.Command("lazymanager"), func(err error) tea.Msg { return changed{err: err} })
+		}
+	case "/":
+		m.focus, m.typing = mainPanel, true
+	case "esc":
+		name := m.selectedName()
+		m.filter = ""
+		m.selectName(name)
 	case "enter":
-		if t, ok := m.selected(); ok && m.focus == themesPanel {
+		if m.tab > 0 {
+			if m.focus == mainPanel {
+				return m, m.enter()
+			}
+		} else if t, ok := m.selected(); ok && m.focus == mainPanel {
 			m.busy = true
 			m.say("Applying " + t.Title + "...")
 			return m, func() tea.Msg { return themeApplied{t, m.sys.Theme(t)} }
@@ -257,7 +286,7 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.say("Nothing to undo")
 			break
 		}
-		m.ask = &question{fmt.Sprintf("Undo %q?", m.ops[0].Title), m.undo(false)}
+		m.ask = &question{text: fmt.Sprintf("Undo %q?", m.ops[0].Title), yes: m.undo(false)}
 	}
 	return m, nil
 }
@@ -278,5 +307,5 @@ func (m *Model) typeFilter(msg tea.KeyMsg) {
 	default:
 		return
 	}
-	m.cursor[themesPanel] = 0
+	m.cursor[mainPanel] = 0
 }

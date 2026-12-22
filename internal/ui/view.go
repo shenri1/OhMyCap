@@ -15,7 +15,7 @@ const (
 	listWidth     = 34
 	historyHeight = 8
 	minWidth      = listWidth
-	minHeight     = historyHeight + 6
+	minHeight     = historyHeight + 7
 	minPreview    = 30
 )
 
@@ -87,21 +87,23 @@ func (m Model) View() string {
 	if m.width < minWidth || m.height < minHeight {
 		return fmt.Sprintf("The terminal is too small: %dx%d needed", minWidth, minHeight)
 	}
-	body := m.height - 1
+	body := m.height - 2 // the tabs and the status line
 	left, preview := listWidth, m.width-listWidth
 	if preview < minPreview {
 		left, preview = m.width, 0
 	}
 	column := lipgloss.JoinVertical(lipgloss.Left,
-		m.themesBox(ui, left, body-historyHeight),
+		m.mainBox(ui, left, body-historyHeight),
 		m.historyBox(ui, left, historyHeight))
 	switch {
 	case m.help:
-		column = ui.box("Keys", true, helpLines(ui), m.width, body, ui)
+		column = ui.box("Keys", true, m.helpLines(ui), m.width, body, ui)
+	case preview > 0 && m.tab > 0:
+		column = lipgloss.JoinHorizontal(lipgloss.Top, column, m.detailBox(ui, preview, body))
 	case preview > 0:
 		column = lipgloss.JoinHorizontal(lipgloss.Top, column, m.previewBox(ui, preview, body))
 	}
-	return column + "\n" + ui.fit(m.statusLine(ui), m.width)
+	return ui.fit(m.tabBar(ui), m.width) + "\n" + column + "\n" + ui.fit(m.statusLine(ui), m.width)
 }
 
 func (m Model) row(ui ink, p panel, n int, text, extra string, width int) string {
@@ -117,28 +119,36 @@ func (m Model) row(ui ink, p panel, n int, text, extra string, width int) string
 	return ui.on(bg, palette.Readable(m.active.Palette.Get("bright_foreground"), bg, 4.5), line)
 }
 
-func (m Model) themesBox(ui ink, width, height int) string {
-	list, rows := m.visible(), height-2
-	title := fmt.Sprintf("1 Themes (%d)", len(list))
-	if m.typing || m.filter != "" {
-		title = "1 Themes /" + m.filter
-		if m.typing {
-			title += "█"
-		}
+// mainTitle names panel 1, with how many it lists or the filter typed.
+func (m Model) mainTitle(count int) string {
+	if !m.typing && m.filter == "" {
+		return fmt.Sprintf("1 %s (%d)", m.tabName(m.tab), count)
 	}
+	title := "1 " + m.tabName(m.tab) + " /" + m.filter
+	if m.typing {
+		title += "█"
+	}
+	return title
+}
+
+func (m Model) mainBox(ui ink, width, height int) string {
+	if m.tab > 0 {
+		return m.entriesBox(ui, width, height)
+	}
+	list, rows := m.visible(), height-2
 	var lines []string
-	first := window(m.cursor[themesPanel], len(list), rows)
+	first := window(m.cursor[mainPanel], len(list), rows)
 	for n := first; n < min(first+rows, len(list)); n++ {
 		extra := ""
 		if list[n].Name == m.sys.Current() {
 			extra = "  ✓ in use"
 		}
-		lines = append(lines, m.row(ui, themesPanel, n, list[n].Title, extra, width-2))
+		lines = append(lines, m.row(ui, mainPanel, n, list[n].Title, extra, width-2))
 	}
 	if len(list) == 0 {
 		lines = []string{ui.faint("  no theme matches")}
 	}
-	return ui.box(title, m.focus == themesPanel, lines, width, height, ui)
+	return ui.box(m.mainTitle(len(list)), m.focus == mainPanel, lines, width, height, ui)
 }
 
 func (m Model) historyBox(ui ink, width, height int) string {
@@ -213,19 +223,32 @@ func previewLines(t theme.Theme, i ink, width int) []string {
 	return lines
 }
 
-func helpLines(ui ink) []string {
-	var lines []string
-	for _, k := range [][2]string{
+func (m Model) helpLines(ui ink) []string {
+	keys := [][2]string{
 		{"j k ↑ ↓", "move"},
 		{"pgup pgdown", "move half a screen"},
 		{"g G", "first, last"},
+		{"[ ] h l ← →", "previous, next page"},
 		{"tab 1 2", "switch panel"},
-		{"/", "filter the themes; enter keeps the filter, esc clears it"},
-		{"enter", "apply the selected theme"},
+		{"/", "filter the list; enter keeps the filter, esc clears it"},
+	}
+	switch {
+	case m.tab == 0:
+		keys = append(keys, [2]string{"enter", "apply the selected theme"})
+	default:
+		keys = append(keys, [2]string{"enter", "turn the selected entry on or off"},
+			[2]string{"r", "look at the machine again"})
+	}
+	if m.tab > 0 && m.pages[m.tab-1].Name == "programs" {
+		keys = append(keys, [2]string{"o", "open lazymanager, on its entry"})
+	}
+	keys = append(keys, [][2]string{
 		{"z", "undo the last change"},
 		{"?", "this help; any key closes it"},
 		{"q ctrl+c", "quit"},
-	} {
+	}...)
+	var lines []string
+	for _, k := range keys {
 		lines = append(lines, ui.text("accent", fmt.Sprintf("  %-14s", k[0]))+ui.text("foreground", k[1]))
 	}
 	return lines
@@ -240,5 +263,8 @@ func (m Model) statusLine(ui ink) string {
 	case m.status != "":
 		return ui.text("foreground", " "+m.status)
 	}
-	return ui.faint(" enter apply · z undo · / filter · tab panel · ? help · q quit")
+	if m.tab > 0 {
+		return ui.faint(" enter change · z undo · r reload · / filter · [ ] page · ? help · q quit")
+	}
+	return ui.faint(" enter apply · z undo · / filter · [ ] page · tab panel · ? help · q quit")
 }
