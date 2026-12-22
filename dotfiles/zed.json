@@ -1,0 +1,110 @@
+// ============================================================================
+// Zed settings
+//
+// Docs: https://zed.dev/docs/configuring-zed
+// Full settings reference: https://zed.dev/docs/reference/all-settings
+//
+// To see all of Zed's defaults without changing this file, run
+// `zed: open default settings` from the command palette (cmd/ctrl-shift-p)
+// ============================================================================
+{
+  // --------------------------------------------------------------------------
+  // Telemetry
+  // --------------------------------------------------------------------------
+  "telemetry": {
+    "diagnostics": false,
+    "metrics": false
+  },
+  // --------------------------------------------------------------------------
+  // File behavior / saving
+  // --------------------------------------------------------------------------
+  "remove_trailing_whitespace_on_save": false,
+  "ensure_final_newline_on_save": true,
+  "autosave": {
+    "after_delay": {
+      "milliseconds": 1000
+    }
+  },
+  "format_on_save": "on",
+  "formatter": "language_server",
+  // --------------------------------------------------------------------------
+  // Appearance: theme, icons and fonts
+  // --------------------------------------------------------------------------
+  // "OhMyCap" is themes/ohmycap.json, light or dark as the ohmycap theme is.
+  "theme": "OhMyCap",
+  "icon_theme": "Material Icon Theme",
+  "auto_install_extensions": {
+    "material-icon-theme": true
+  },
+  "ui_font_size": 16,
+  "buffer_font_size": 15,
+  // --------------------------------------------------------------------------
+  // Cursor
+  // --------------------------------------------------------------------------
+  "cursor_shape": "block",
+  "cursor_animation": {
+    "enabled": true
+  },
+  // --------------------------------------------------------------------------
+  // Editor: diff view
+  // --------------------------------------------------------------------------
+  "diff_view_style": "split",
+  // --------------------------------------------------------------------------
+  // Open behavior / CLI
+  // --------------------------------------------------------------------------
+  "cli_default_open_behavior": "existing_window",
+  // --------------------------------------------------------------------------
+  // Git
+  // --------------------------------------------------------------------------
+  "git": {
+    "git_gutter": "tracked_files",
+    "inline_blame": {
+      "enabled": true,
+      // The correct field is "location" (not "position"), values: "inline" | "status_bar".
+      // Keep it as "inline" (default) or switch to "status_bar" if you'd rather
+      // see blame in the status bar instead of next to the line.
+      "location": "inline"
+    }
+  },
+  // --------------------------------------------------------------------------
+  // External formatters (e.g. Prettier)
+  // --------------------------------------------------------------------------
+  "prettier": {
+    "allowed": true
+  },
+  // --------------------------------------------------------------------------
+  // Panels (Project, Notification, Git, Collaboration)
+  // --------------------------------------------------------------------------
+  "project_panel": {
+    "default_width": 225,
+    "button": true,
+    "dock": "right",
+    "git_status": true
+  },
+  "notification_panel": {
+    "default_width": 200,
+    "dock": "right"
+  },
+  "git_panel": {
+    "dock": "right",
+    "tree_view": true
+  },
+  "collaboration_panel": {
+    "button": false
+  },
+  // --------------------------------------------------------------------------
+  // Editor toolbar
+  // --------------------------------------------------------------------------
+  "toolbar": {
+    "agent_review": true
+  },
+  // --------------------------------------------------------------------------
+  // Agent Panel (AI)
+  // --------------------------------------------------------------------------
+  "agent": {
+    "sidebar_side": "left",
+    "button": true,
+    "favorite_models": [],
+    "model_parameters": []
+  }
+}

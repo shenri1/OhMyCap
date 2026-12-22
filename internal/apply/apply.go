@@ -79,7 +79,33 @@ func (s System) Theme(t theme.Theme) error {
 	if err := r.WriteFile(s.currentFile(), []byte(t.Name+"\n")); err != nil {
 		return err
 	}
-	return errors.Join(s.kitty(r, t), s.lazymanager(r, t), s.plasma(r, t))
+	return errors.Join(s.kitty(r, t), s.lazymanager(r, t), s.dotfileColors(r, t), s.plasma(r, t))
+}
+
+// dotfileColors rewrites the colors of the programs whose dotfiles were applied
+// before, so they follow the theme.
+func (s System) dotfileColors(r *history.Recorder, t theme.Theme) error {
+	var errs []error
+	for _, program := range []string{"btop", "zed", "neovim"} {
+		f := s.colorFile(program, t.Palette)
+		switch _, err := os.Stat(f.path); {
+		case err == nil:
+			errs = append(errs, r.WriteFile(f.path, f.data))
+		case !errors.Is(err, os.ErrNotExist):
+			errs = append(errs, err)
+		}
+	}
+	// starship has one file for everything: only its table of colors changes.
+	path := s.starshipFile()
+	text, err := readOptional(path)
+	if err != nil {
+		return errors.Join(append(errs, err)...)
+	}
+	if starshipColors.MatchString(text) {
+		text = starshipColors.ReplaceAllLiteralString(text, render.Starship(t.Palette))
+		errs = append(errs, r.WriteFile(path, []byte(text)))
+	}
+	return errors.Join(errs...)
 }
 
 // uses reports whether a program is installed or was configured before.
@@ -111,18 +137,30 @@ func (s System) kitty(r *history.Recorder, t theme.Theme) error {
 	if err != nil {
 		return err
 	}
-	if !kittyInclude.MatchString(text) {
-		if text != "" {
-			text = strings.TrimRight(text, "\n") + "\n\n"
-		}
-		// Last, so it wins over colors set above.
-		text += "# Colors of the ohmycap theme\ninclude ohmycap.conf\n"
-		if err := r.WriteFile(main, []byte(text)); err != nil {
+	if colored := withKittyColors(text); colored != text {
+		if err := r.WriteFile(main, []byte(colored)); err != nil {
 			return err
 		}
 	}
 	s.reloadKitty()
 	return nil
+}
+
+// withKittyColors adds the include of the colors to a kitty.conf that lacks it.
+func withKittyColors(text string) string {
+	if kittyInclude.MatchString(text) {
+		return text
+	}
+	// Last, so it wins over colors set above.
+	return appendBlock(text, "# Colors of the ohmycap theme\ninclude ohmycap.conf\n")
+}
+
+// appendBlock adds lines at the end of a file, apart from what was there.
+func appendBlock(text, block string) string {
+	if text != "" {
+		text = strings.TrimRight(text, "\n") + "\n\n"
+	}
+	return text + block
 }
 
 // Open kitty windows read their configuration again on this signal. pkill

@@ -4,6 +4,8 @@
 - **[Omarchy](https://github.com/omacom/omarchy)** (MIT): the other palettes in `internal/theme/themes`, except `ohmycap`
   and the three Ayu ones. Copied from commit d69d037444173c6ada50aa0ce821bd15d1da81e4.
 - **[Ayu](https://github.com/ayu-theme/ayu-colors)** (MIT, Copyright (c) Ike Ku): the colors of the Ayu themes.
+- **[Starship](https://github.com/starship/starship)** (ISC): the layout of `dotfiles/starship.toml` comes from its Tokyo
+  Night preset.
 
 Both OhMyDebn and Omarchy use the MIT license, whose terms are the ones in [LICENSE](LICENSE). Omarchy's notice:
 
