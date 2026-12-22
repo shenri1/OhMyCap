@@ -1,6 +1,8 @@
 package apply
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -32,9 +34,21 @@ func (s System) readGlobal(key string) (string, error) {
 	return out, err
 }
 
+// splitKey reads a history key: "Group/Key" in kdeglobals, or "file:Group/Key".
+func splitKey(key string) (file, setting string) {
+	if file, setting, ok := strings.Cut(key, ":"); ok {
+		return file, setting
+	}
+	return "kdeglobals", key
+}
+
 func (s System) writeGlobal(key, value string) error {
-	group, name, _ := strings.Cut(key, "/")
-	args := []string{"--file", "kdeglobals", "--group", group, "--key", name}
+	file, setting := splitKey(key)
+	group, name, _ := strings.Cut(setting, "/")
+	args := []string{"--file", file, "--group", group, "--key", name}
+	if setting == animationKey {
+		args = append(args, "--notify") // programs change speed at once
+	}
 	if value == absent {
 		args = append(args, "--delete")
 	} else {
@@ -118,14 +132,50 @@ func (s System) Undo(force bool) (history.Operation, error) {
 	return op, err
 }
 
+// restoreDesktop puts back all it can and reports everything that failed.
 func (s System) restoreDesktop(settings map[string]string) error {
+	var errs []error
+	fail := func(key string, err error) {
+		if err != nil {
+			errs = append(errs, fmt.Errorf("restoring %s: %w", key, err))
+		}
+	}
+	effects := map[string]bool{}
+	var fonts, kwin bool
 	for key, value := range settings {
-		if key == schemeKey {
-			continue
+		switch key {
+		case schemeKey:
+		case panelKey:
+			var list []panel
+			err := json.Unmarshal([]byte(value), &list)
+			if err == nil {
+				err = s.writePanels(list)
+			}
+			fail(key, err)
+		case iconsKey, cursorKey:
+			fail(key, s.restoreTheme(key, value))
+		default:
+			fail(key, s.writeGlobal(key, value))
+			file, setting := splitKey(key)
+			group, name, _ := strings.Cut(setting, "/")
+			switch {
+			case file == "kwinrc" && group == "Plugins":
+				id := strings.TrimSuffix(name, "Enabled")
+				effects[id] = value == "true" || value == absent && effectDefaults[id]
+			case file == "kwinrc" || setting == animationKey:
+				kwin = true
+			case strings.HasSuffix(strings.ToLower(name), "font") || setting == "General/fixed":
+				fonts = true
+			}
 		}
-		if err := s.writeGlobal(key, value); err != nil {
-			return fmt.Errorf("restoring %s: %w", key, err)
-		}
+	}
+	if fonts {
+		fail("fonts", s.refreshFonts())
+	}
+	if len(effects) > 0 {
+		fail("effects", s.reloadEffects(effects))
+	} else if kwin {
+		fail("window manager", s.reconfigureKWin())
 	}
 	// Last: applying a scheme repaints with the settings above.
 	if scheme, ok := settings[schemeKey]; ok {
@@ -133,10 +183,10 @@ func (s System) restoreDesktop(settings map[string]string) error {
 			scheme = "BreezeLight" // Plasma's own default
 		}
 		now, err := s.readGlobal(schemeKey)
-		if err != nil {
-			return err
+		if err == nil {
+			err = s.setScheme(scheme, now == scheme)
 		}
-		return s.setScheme(scheme, now == scheme)
+		fail(schemeKey, err)
 	}
-	return nil
+	return errors.Join(errs...)
 }

@@ -35,5 +35,5 @@ type Page struct {
 
 // Pages returns every page but the themes, in the order they are shown.
 func (s System) Pages() []Page {
-	return []Page{s.dotfilesPage(), s.languagesPage(), s.programsPage()}
+	return []Page{s.dotfilesPage(), s.languagesPage(), s.programsPage(), s.kdePage()}
 }
