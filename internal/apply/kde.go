@@ -163,9 +163,9 @@ func (s System) kdeItems() ([]kdeItem, error) {
 		}
 		fonts("Interface font", "General/font",
 			[]string{"General/font", "General/menuFont", "General/toolBarFont", "General/smallestReadableFont", "WM/activeFont"},
-			[]string{"Noto Sans", "Inter", "IBM Plex Sans", "Cantarell", "Adwaita Sans"})
+			[]string{"OpenMono Nerd", "Noto Sans", "Inter", "IBM Plex Sans", "Cantarell", "Adwaita Sans"})
 		fonts("Fixed-width font", "General/fixed", []string{"General/fixed"},
-			[]string{"Hack", "JetBrainsMono Nerd Font Mono", "OpenMono Nerd", "Fira Code", "Cascadia Code", "Noto Sans Mono"})
+			[]string{"OpenMono Nerd", "JetBrainsMono Nerd Font Mono", "Hack", "Fira Code", "Cascadia Code", "Noto Sans Mono"})
 	}
 
 	// In automatic mode the decoration picks the size, so none is marked.
@@ -440,7 +440,7 @@ func (s System) restoreTheme(key, value string) error {
 		name = fallback
 	}
 	_, err := s.Run(tool, name)
-	return errors.Join(err, s.writeGlobal(file+":"+setting, value))
+	return errors.Join(err, s.restoreGlobal(file+":"+setting, value))
 }
 
 func (s System) setFont(r *history.Recorder, family string, keys []string) error {

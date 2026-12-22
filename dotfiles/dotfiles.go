@@ -4,7 +4,7 @@ package dotfiles
 
 import "embed"
 
-//go:embed config.fish starship.toml kitty.conf zed.json init.lua fastfetch.jsonc loboguara.png
+//go:embed config.fish starship.toml kitty.conf fonts.conf zed.json init.lua fastfetch.jsonc loboguara.png
 var files embed.FS
 
 // Read returns one of the files. Asking for one that isn't embedded is a

@@ -100,7 +100,7 @@ func (r *Recorder) save() error {
 	if err := os.MkdirAll(r.log.dir, 0o700); err != nil {
 		return err
 	}
-	return replace(r.name, data, 0o600)
+	return Replace(r.name, data, 0o600)
 }
 
 // WriteFile writes a file, remembering what it replaces. A file that already
@@ -136,7 +136,7 @@ func (r *Recorder) WriteFile(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return replace(path, data, f.Mode)
+	return Replace(path, data, f.Mode)
 }
 
 // Desktop remembers the current value of a desktop setting about to change.
@@ -189,7 +189,7 @@ func (l *Log) Undo(force bool, restoreDesktop func(map[string]string) error) (Op
 	}
 	for _, f := range op.Files {
 		if f.Existed {
-			err = replace(f.Path, f.Before, f.Mode)
+			err = Replace(f.Path, f.Before, f.Mode)
 		} else if err = os.Remove(f.Path); errors.Is(err, fs.ErrNotExist) {
 			err = nil
 		}
@@ -210,8 +210,8 @@ func sum(data []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-// replace swaps the file in one step: readers see the old one or the new one.
-func replace(path string, data []byte, mode fs.FileMode) error {
+// Replace swaps the file in one step: readers see the old one or the new one.
+func Replace(path string, data []byte, mode fs.FileMode) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
 	if err != nil {
 		return err

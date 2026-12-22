@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -42,12 +43,16 @@ func splitKey(key string) (file, setting string) {
 	return "kdeglobals", key
 }
 
+func isFont(setting string) bool {
+	return strings.HasSuffix(strings.ToLower(setting), "font") || setting == "General/fixed"
+}
+
 func (s System) writeGlobal(key, value string) error {
 	file, setting := splitKey(key)
 	group, name, _ := strings.Cut(setting, "/")
 	args := []string{"--file", file, "--group", group, "--key", name}
-	if setting == animationKey {
-		args = append(args, "--notify") // programs change speed at once
+	if setting == animationKey || isFont(setting) {
+		args = append(args, "--notify") // open programs, and GTK's settings, follow at once
 	}
 	if value == absent {
 		args = append(args, "--delete")
@@ -56,6 +61,47 @@ func (s System) writeGlobal(key, value string) error {
 	}
 	_, err := s.Run("kwriteconfig6", args...)
 	return err
+}
+
+// restoreGlobal writes back a setting of the user's own file. Where the system
+// has a default, --delete leaves a "key[$d]" line that hides the default too, so
+// a setting that wasn't in the file needs that line gone.
+func (s System) restoreGlobal(key, value string) error {
+	if err := s.writeGlobal(key, value); err != nil || value != absent {
+		return err
+	}
+	file, setting := splitKey(key)
+	group, name, _ := strings.Cut(setting, "/")
+	path, err := filepath.EvalSymlinks(filepath.Join(s.Config, file))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var text strings.Builder
+	inside := false
+	for line := range strings.Lines(string(data)) {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "[") {
+			inside = trimmed == "["+group+"]"
+		}
+		if !inside || trimmed != name+"[$d]" {
+			text.WriteString(line)
+		}
+	}
+	if text.Len() == len(data) {
+		return nil
+	}
+	return history.Replace(path, []byte(text.String()), info.Mode().Perm())
 }
 
 func schemeID(name string) string {
@@ -155,7 +201,7 @@ func (s System) restoreDesktop(settings map[string]string) error {
 		case iconsKey, cursorKey:
 			fail(key, s.restoreTheme(key, value))
 		default:
-			fail(key, s.writeGlobal(key, value))
+			fail(key, s.restoreGlobal(key, value))
 			file, setting := splitKey(key)
 			group, name, _ := strings.Cut(setting, "/")
 			switch {
@@ -164,7 +210,7 @@ func (s System) restoreDesktop(settings map[string]string) error {
 				effects[id] = value == "true" || value == absent && effectDefaults[id]
 			case file == "kwinrc" || setting == animationKey:
 				kwin = true
-			case strings.HasSuffix(strings.ToLower(name), "font") || setting == "General/fixed":
+			case isFont(setting):
 				fonts = true
 			}
 		}

@@ -43,7 +43,7 @@ func (s System) dotfileSets() []dotfileSet {
 				data := append(dotfiles.Read("starship.toml"), render.Starship(p)...)
 				return []dotfile{{path: s.starshipFile(), data: data}}, nil
 			}},
-		{"kitty", "kitty", "Programs", "kitty", "Font, cursor, keys and window, with a title bar", s.kittyFiles},
+		{"kitty", "kitty", "Programs", "kitty", "Font (OpenMono Nerd, icons of JetBrainsMono), cursor, keys and window, with a title bar", s.kittyFiles},
 		{"zed", "Zed", "Programs", "zed", "Editor settings and the OhMyCap theme",
 			func(p palette.Palette) ([]dotfile, error) {
 				return []dotfile{s.colorFile("zed", p), whole(config("zed", "settings.json"), "zed.json")}, nil
@@ -66,6 +66,10 @@ func (s System) dotfileSets() []dotfileSet {
 				logo := config("fastfetch", "loboguara.png")
 				data := bytes.Replace(dotfiles.Read("fastfetch.jsonc"), []byte("@LOGO@"), []byte(logo), 1)
 				return []dotfile{whole(logo, "loboguara.png"), {path: config("fastfetch", "config.jsonc"), data: data}}, nil
+			}},
+		{"fonts", "OpenMono as monospace", "Defaults", "fc-list", "Programs that ask for a monospace font get OpenMono Nerd, then JetBrainsMono; both fonts are in Programs",
+			func(palette.Palette) ([]dotfile, error) {
+				return []dotfile{whole(config("fontconfig", "conf.d", "50-ohmycap.conf"), "fonts.conf")}, nil
 			}},
 		{"editor", "Zed opens text files", "Defaults", "zed", "Text and code files open in Zed",
 			func(palette.Palette) ([]dotfile, error) {
