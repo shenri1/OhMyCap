@@ -1,5 +1,5 @@
 // Package scripts holds the shell scripts that install and remove things. Each
-// one also runs by itself: scripts/languages/go.sh install|remove|status.
+// one also runs by itself: scripts/programs/docker.sh install|remove|status.
 package scripts
 
 import (
@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-//go:embed lib.sh languages/*.sh
+//go:embed lib.sh languages/*.sh programs/*.sh
 var files embed.FS
 
 const sourceLib = `source "$(dirname "$0")/../lib.sh"`
