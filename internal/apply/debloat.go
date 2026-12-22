@@ -19,6 +19,10 @@ const (
 	terminalEntry = "default-terminal"
 	terminalTitle = "kitty as KDE's terminal"
 	filesSuffix   = "-files"
+	packagePrefix = "package-"
+	flatpakPrefix = "flatpak-"
+	filePrefix    = "file-"
+	needed        = "the system needs it"
 )
 
 // bloat is an app the debloat can remove. Every path it deletes comes from here.
@@ -320,7 +324,13 @@ func (s System) debloatList() ([]Entry, error) {
 	case !isDefault && !kitty:
 		terminal.Locked = "install kitty first"
 	}
-	return slices.Concat(apps, []Entry{terminal}, files), nil
+	programs, err := s.programEntries(script)
+	errs := []error{err}
+	flatpaks, err := s.flatpakEntries()
+	errs = append(errs, err)
+	folders, err := s.folderEntries(bases, all)
+	errs = append(errs, err)
+	return slices.Concat(apps, []Entry{terminal}, files, programs, flatpaks, folders), errors.Join(errs...)
 }
 
 // setTerminal makes kitty KDE's terminal, or goes back to KDE's own choice.
@@ -386,7 +396,147 @@ func (s System) deleteFiles(a bloat) error {
 	return errors.Join(errs...)
 }
 
+// programEntries lists the packages that aren't among the apps above. The script
+// knows which ones the system needs, and refuses to remove them too.
+func (s System) programEntries(script string) ([]Entry, error) {
+	out, err := s.Run("bash", "-c", script, "debloat.sh", "list")
+	if err != nil {
+		return nil, err
+	}
+	var entries []Entry
+	for line := range strings.Lines(out) {
+		f := strings.SplitN(strings.TrimSpace(line), "\t", 3)
+		if len(f) != 3 || slices.ContainsFunc(bloatApps, func(a bloat) bool { return len(a.installed(f[1:2])) > 0 }) {
+			continue
+		}
+		e := Entry{Name: packagePrefix + f[1], Title: f[1], Group: "Programs", About: []string{f[2]},
+			Does: "removes it", State: "installed"}
+		if f[0] == "free" {
+			e.Command = []string{"bash", "-c", script, "debloat.sh", "remove", f[1]}
+			e.Ask = "Remove " + f[1] + "? z can't take this back."
+		} else {
+			e.Locked = needed
+		}
+		entries = append(entries, e)
+	}
+	return entries, nil
+}
+
+func (s System) flatpakEntries() ([]Entry, error) {
+	if !s.Has("flatpak") {
+		return nil, nil
+	}
+	out, err := s.Run("flatpak", "list", "--app", "--columns=installation,application,name")
+	if err != nil {
+		return nil, err
+	}
+	var entries []Entry
+	for line := range strings.Lines(out) {
+		f := strings.SplitN(strings.TrimSpace(line), "\t", 3)
+		if len(f) != 3 {
+			continue
+		}
+		where := "--" + f[0] // user or system
+		if f[0] != "user" && f[0] != "system" {
+			where = "--installation=" + f[0]
+		}
+		entries = append(entries, Entry{Name: flatpakPrefix + f[1], Title: f[2], Group: "Flatpak",
+			About: []string{f[1]}, Does: "removes it", State: "installed",
+			Command: []string{"flatpak", "uninstall", where, f[1]},
+			Ask:     "Remove " + f[2] + "? z can't take this back."})
+	}
+	return entries, nil
+}
+
+// neededFiles are the names, in each folder, that the desktop, the login or the
+// owner's keys and mail depend on.
+var neededFiles = map[string][]string{
+	"config": {"kde*", "KDE", "kwin*", "kglobal*", "kcminputrc", "kxkbrc", "kscreen*", "ksmserver*", "ksplashrc", "kaccessrc",
+		"kactivitymanagerd*", "kded*", "kiorc", "ktimezonedrc", "kconf_updaterc", "plasma*", "powerdevil*", "powermanagement*",
+		"bluedevil*", "breezerc", "session", "systemd", "environment.d", "autostart", "dconf", "gtk-*", "gtkrc*", "xsettingsd",
+		"fontconfig", "mimeapps.list", "user-dirs.*", "pulse", "pipewire", "wireplumber", "ibus", "fcitx*", "libaccounts-glib",
+		"email*", "specialmailcollectionsrc", "ohmycap", "kitty"},
+	"data": {"applications", "aurorae", "color-schemes", "contacts", "dbus-1", "flatpak", "fonts", "icons", "kactivitymanagerd",
+		"kded*", "keyrings", "kscreen", "kwin", "mime", "pki", "plasma*", "systemd", "Trash", "user-places.xbel", "wallpapers"},
+	"state": {"kactivitymanagerd*", "kglobal*", "kwin*", "ohmycap", "plasma*", "wireplumber"},
+}
+
+// needs reports whether the system, or the owner's keys and mail, needs a file.
+func needs(base, name string) bool {
+	return protected(name) || slices.ContainsFunc(neededFiles[base], func(pattern string) bool {
+		ok, _ := filepath.Match(pattern, name)
+		return ok
+	})
+}
+
+// folderEntries lists what is in the folders where programs keep their files.
+// These go to the trash: ohmycap can't know what is in them.
+func (s System) folderEntries(bases map[string]string, packages []string) ([]Entry, error) {
+	listed := map[string]bool{} // under filesGroup
+	for _, a := range bloatApps {
+		if len(a.installed(packages)) == 0 {
+			for _, p := range a.paths(bases) {
+				listed[p] = true
+			}
+		}
+	}
+	var entries []Entry
+	var errs []error
+	for _, base := range []string{"config", "data", "state", "cache"} {
+		files, err := os.ReadDir(bases[base])
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
+		for _, f := range files {
+			path := filepath.Join(bases[base], f.Name())
+			if listed[path] {
+				continue
+			}
+			e := Entry{Name: filePrefix + base + "/" + f.Name(), Title: f.Name(), Group: "Files in " + bases[base],
+				About: []string{path}, Does: "moves it to the trash", State: "on disk"}
+			switch {
+			case needs(base, f.Name()):
+				e.Locked = "the desktop, your keys or your mail need it"
+			case !s.Has("gio"):
+				e.Locked = "gio, which moves files to the trash, is not installed"
+			default:
+				e.Ask = "Move " + path + " to the trash? Close the program that uses it first."
+			}
+			entries = append(entries, e)
+		}
+	}
+	return entries, errors.Join(errs...)
+}
+
+// trash moves one entry of folderEntries to the trash.
+func (s System) trash(name string) error {
+	bases, err := s.bases()
+	if err != nil {
+		return err
+	}
+	base, file, _ := strings.Cut(name, "/")
+	if bases[base] == "" || file == "" || filepath.Base(file) != file || file == ".." || file == "." {
+		return fmt.Errorf("debloat: %q is not a file of a program", name)
+	}
+	path := filepath.Join(bases[base], file)
+	if needs(base, file) {
+		return fmt.Errorf("%s: the desktop, your keys or your mail need it", path)
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if err := removable(bases, path, info); err != nil {
+		return err
+	}
+	_, err = s.Run("gio", "trash", "--", path)
+	return err
+}
+
 func (s System) debloatSet(name string, on bool) error {
+	if file, ok := strings.CutPrefix(name, filePrefix); ok && on {
+		return s.trash(file)
+	}
 	if name == terminalEntry {
 		return s.setTerminal(on)
 	}

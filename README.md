@@ -60,7 +60,7 @@ The same from a script:
 | --- | --- |
 | `ohmycap theme list` | List the themes; `*` marks the one in use |
 | `ohmycap theme set nord` | Apply a theme |
-| `ohmycap PAGE list` | List a page; `*` marks what is on |
+| `ohmycap PAGE list` | List a page; `*` marks what is on, `x` what is locked |
 | `ohmycap PAGE set NAME` | Turn an entry on |
 | `ohmycap PAGE unset NAME` | Turn it off |
 | `ohmycap undo [--force]` | Take back the last change |
@@ -73,8 +73,9 @@ asks it too; `--yes`, as the last argument, answers it.
 
 ## Dotfiles
 
-Writes the configuration of fish, Starship, kitty (with a title bar), Zed, Neovim, btop and fastfetch, and makes Zed open text
-and code files. The programs that take colors follow the theme. Each entry shows the files it writes, and asks before replacing
+Writes the configuration of fish, Starship, kitty (with a title bar), Zed, Neovim, btop and fastfetch, and makes Zed open
+text and code files. The font is OpenMono Nerd, with the icons of JetBrainsMono, in kitty, Zed and whatever asks for
+"monospace". The programs that take colors follow the theme. Each entry shows the files it writes, and asks before replacing
 one of yours; `z` brings it back. fish can also become your login shell. That is done with `chsh`, which `z` does not cover.
 The programs themselves are installed from Programs.
 
@@ -87,10 +88,10 @@ Each script in `scripts/languages` also runs by itself: `scripts/languages/go.sh
 ## Programs
 
 Optional programs: Docker, lazydocker, lazygit, lazymanager, a terminal kit (fish, kitty, Neovim, btop, fastfetch), Starship,
-Zed, OpenCode, Claude Code, Hermes Agent, Ollama, Helium, Papirus icons and a Nerd Font. Each entry names its source, including
-third-party repositories and installers. The script gets the terminal, so `sudo`, `dnf` and the installers can ask their own
-questions. Installs are not covered by undo: remove the entry instead. Each script in `scripts/programs` also runs by itself:
-`scripts/programs/docker.sh install|remove|status`.
+Zed, OpenCode, Claude Code, Hermes Agent, Ollama, Helium, Papirus icons, and the OpenMono Nerd and JetBrainsMono Nerd fonts.
+Each entry names its source, including third-party repositories and installers. The script gets the terminal, so `sudo`,
+`dnf` and the installers can ask their own questions. Installs are not covered by undo: remove the entry instead. Each script
+in `scripts/programs` also runs by itself: `scripts/programs/docker.sh install|remove|status`.
 
 ## KDE
 
@@ -99,10 +100,15 @@ animation speed. Only what is installed is offered. `z` takes these changes back
 
 ## Debloat
 
-Removes KDE apps and LibreOffice, one at a time. Here `✓` means already removed. Removing the packages and deleting the files
-the app left behind are two separate steps, each with its own question. Konsole can only be removed once kitty is KDE's
-terminal. Neither step is covered by undo: deleted files are gone. Keys, passwords and local mail are never deleted. The script
-behind the removal also runs by itself: `scripts/debloat.sh remove PACKAGE...`.
+Lists the KDE apps and LibreOffice first, then every program of the system, the Flatpaks, and what is in `~/.config`,
+`~/.local/share`, `~/.local/state` and `~/.cache`. 🔒 marks what can't go: what the system needs to start, go online, log in or
+show the desktop, all that depends on, and your keys, passwords and mail. `✓` means already removed.
+
+Removing an app of the first list and deleting the files it left behind are two separate steps, each with its own question.
+Konsole can only be removed once kitty is KDE's terminal. Before any removal, dnf rehearses it, and it stops if a locked package
+would go along. Neither step is covered by undo: deleted files are gone. The files of the other lists go to the trash instead,
+where you can restore them. The script behind the removal also runs by itself: `scripts/debloat.sh list` and
+`scripts/debloat.sh remove PACKAGE...`.
 
 ## Undo
 

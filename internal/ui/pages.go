@@ -253,9 +253,11 @@ func (m Model) entriesBox(ui ink, width, height int) string {
 			group = e.Group
 			lines = append(lines, ui.faint(" "+group))
 		}
-		mark := "  "
+		mark := "   "
 		if e.On {
-			mark = "✓ "
+			mark = "✓  "
+		} else if e.Locked != "" {
+			mark = "🔒 "
 		}
 		if n == m.cursor[mainPanel] {
 			cursorLine = len(lines)

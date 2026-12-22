@@ -38,7 +38,7 @@ const usage = `Usage:
   ohmycap                    open the interface
   ohmycap theme list         list the themes; * marks the one in use
   ohmycap theme set NAME     apply a theme
-  ohmycap PAGE list          list a page; * marks what is on
+  ohmycap PAGE list          list a page; * marks what is on, x what is locked
   ohmycap PAGE set NAME      turn an entry on
   ohmycap PAGE unset NAME    turn it off; --yes, last, answers the question
                              in debloat, set removes the app or deletes the
@@ -133,6 +133,8 @@ func page(p apply.Page, args []string) error {
 			mark := " "
 			if e.On {
 				mark = "*"
+			} else if e.Locked != "" {
+				mark = "x"
 			}
 			fmt.Printf("%s %s  %s\n", mark, e.Name, e.Title)
 		}
