@@ -14,7 +14,7 @@ install() { sudo dnf install https://opencode.ai/update/api/latest/desktop/openc
 
 remove() {
 	has opencode || die "OpenCode Desktop was not installed from the RPM; remove it the way you installed it"
-	sudo dnf remove -y opencode
+	sudo dnf remove -y --no-autoremove opencode
 }
 
 main "$@"

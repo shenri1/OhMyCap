@@ -33,7 +33,7 @@ remove() {
 		return
 	fi
 	rustup self uninstall
-	if has rustup; then sudo dnf remove -y rustup; fi
+	if has rustup; then sudo dnf remove -y --no-autoremove rustup; fi
 }
 
 main "$@"

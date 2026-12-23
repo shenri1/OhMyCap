@@ -13,6 +13,6 @@ status() { has "${packages[@]}"; }
 
 install() { sudo dnf install "${packages[@]}"; }
 
-remove() { sudo dnf remove -y "${packages[@]}"; }
+remove() { sudo dnf remove -y --no-autoremove "${packages[@]}"; }
 
 main "$@"

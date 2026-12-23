@@ -33,7 +33,7 @@ remove() {
 	if [[ -e $bin ]]; then
 		rm -f "$bin"
 	elif has lazydocker; then
-		sudo dnf remove -y lazydocker
+		sudo dnf remove -y --no-autoremove lazydocker
 		if [[ $(dnf repolist --enabled) == *atim:lazydocker* ]]; then sudo dnf copr disable atim/lazydocker; fi
 	else
 		die "lazydocker is at $(command -v lazydocker); delete it the way you installed it"

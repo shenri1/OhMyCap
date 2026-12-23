@@ -29,7 +29,7 @@ install() {
 
 remove() {
 	has docker-ce || die "Docker was not installed from Docker's packages; remove it the way you installed it"
-	sudo dnf remove -y "${packages[@]}"
+	sudo dnf remove -y --no-autoremove "${packages[@]}"
 	sudo rm -f "$repo"
 	if ask "Also delete every image, container and volume (/var/lib/docker, /var/lib/containerd)? There is no way back."; then
 		sudo rm -rf /var/lib/docker /var/lib/containerd

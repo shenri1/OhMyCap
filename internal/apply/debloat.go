@@ -23,6 +23,8 @@ const (
 	flatpakPrefix = "flatpak-"
 	filePrefix    = "file-"
 	needed        = "the system needs it"
+	// What "debloat.sh protect" writes.
+	protectionFile = "/etc/dnf/protected.d/ohmycap.conf"
 )
 
 // bloat is an app the debloat can remove. Every path it deletes comes from here.
@@ -42,6 +44,8 @@ var bloatApps = []bloat{
 	{name: "konsole", title: "Konsole", packages: []string{"konsole"}, extra: []string{"config/konsolesshconfig"}},
 	{name: "kate", title: "Kate", packages: []string{"kate", "kate-plugins"}, data: []string{"kate"},
 		extra: []string{"config/kate-externaltoolspluginrc"}},
+	{name: "neovim", title: "Neovim", packages: []string{"neovim"}, data: []string{"nvim"}},
+	plain("helix", "Helix"),
 	plain("kdenlive", "Kdenlive"),
 	{name: "kdeconnect", title: "KDE Connect",
 		packages: []string{"kde-connect", "kdeconnectd", "kde-connect-libs", "kde-connect-nautilus"},
@@ -330,7 +334,7 @@ func (s System) debloatList() ([]Entry, error) {
 	errs = append(errs, err)
 	folders, err := s.folderEntries(bases, all)
 	errs = append(errs, err)
-	return slices.Concat(apps, []Entry{terminal}, files, programs, flatpaks, folders), errors.Join(errs...)
+	return slices.Concat(apps, []Entry{terminal, protectEntry(script)}, files, programs, flatpaks, folders), errors.Join(errs...)
 }
 
 // setTerminal makes kitty KDE's terminal, or goes back to KDE's own choice.
@@ -396,6 +400,21 @@ func (s System) deleteFiles(a bloat) error {
 	return errors.Join(errs...)
 }
 
+// protectEntry has dnf keep the locked packages, so other programs do too.
+func protectEntry(script string) Entry {
+	e := Entry{Name: "protect", Title: "Locks in every program", Group: defaultsGroup,
+		About: []string{
+			"dnf refuses to remove what the system needs, also when lazymanager or a terminal asks.",
+			"Writes " + protectionFile + ", for every user of this machine. Turn it off before you replace a part of the desktop, or uninstall ohmycap. Kernels are left out, so updates can replace old ones.",
+		}}
+	action, question := "protect", "Have dnf refuse to remove what the system needs?"
+	if _, err := os.Stat(protectionFile); err == nil {
+		e.On, action, question = true, "unprotect", "Let other programs remove what the system needs again?"
+	}
+	e.Command, e.Ask = []string{"bash", "-c", script, "debloat.sh", action}, question+" It asks for your password."
+	return e
+}
+
 // programEntries lists the packages that aren't among the apps above. The script
 // knows which ones the system needs, and refuses to remove them too.
 func (s System) programEntries(script string) ([]Entry, error) {
@@ -403,9 +422,15 @@ func (s System) programEntries(script string) ([]Entry, error) {
 	if err != nil {
 		return nil, err
 	}
+	unused := Entry{Name: "unused", Title: "Unused dependencies", Group: "Left by removed programs",
+		Does: "removes them", State: "installed"}
 	var entries []Entry
 	for line := range strings.Lines(out) {
 		f := strings.SplitN(strings.TrimSpace(line), "\t", 3)
+		if len(f) == 3 && f[0] == "unused" {
+			unused.About = append(unused.About, f[1])
+			continue
+		}
 		if len(f) != 3 || slices.ContainsFunc(bloatApps, func(a bloat) bool { return len(a.installed(f[1:2])) > 0 }) {
 			continue
 		}
@@ -419,7 +444,15 @@ func (s System) programEntries(script string) ([]Entry, error) {
 		}
 		entries = append(entries, e)
 	}
-	return entries, nil
+	if n := len(unused.About); n > 0 {
+		unused.About = []string{"Nothing needs these any more. Keep them if you do: " + strings.Join(unused.About, ", ")}
+		unused.Command = []string{"bash", "-c", script, "debloat.sh", "clean"}
+		unused.Ask = fmt.Sprintf("Remove %d unused packages, and dnf's downloads? z can't take this back.", n)
+	} else {
+		unused.On, unused.State, unused.Locked = true, "none", "nothing unused is installed"
+		unused.About = []string{"Packages that came along with a program and stay after it is removed."}
+	}
+	return append([]Entry{unused}, entries...), nil
 }
 
 func (s System) flatpakEntries() ([]Entry, error) {

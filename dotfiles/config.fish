@@ -1,6 +1,6 @@
 # Written by ohmycap, Dotfiles page. Your own settings go in config.fish.
 
-set -gx EDITOR nvim
+type -q nvim; and set -gx EDITOR nvim
 set -gx GOPATH $HOME/go
 set -gx PNPM_HOME $HOME/.local/share/pnpm
 fish_add_path -g $PNPM_HOME/bin $HOME/go/bin $HOME/.cargo/bin $HOME/.opencode/bin $HOME/.local/bin

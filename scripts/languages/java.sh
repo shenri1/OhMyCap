@@ -47,7 +47,7 @@ remove() {
 		rm -f "$link"
 		rm -rf "$dir"
 	fi
-	sudo dnf remove -y "${packages[@]}"
+	sudo dnf remove -y --no-autoremove "${packages[@]}"
 }
 
 main "$@"

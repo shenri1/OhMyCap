@@ -17,7 +17,7 @@ install() {
 remove() {
 	has helium-bin || die "Helium was not installed from the helium-bin package; remove it the way you installed it"
 	# The profile in ~/.config stays.
-	sudo dnf remove -y helium-bin
+	sudo dnf remove -y --no-autoremove helium-bin
 	if [[ $(dnf repolist --enabled) == *imput:helium* ]]; then sudo dnf copr disable imput/helium; fi
 }
 

@@ -16,7 +16,7 @@ install() {
 
 remove() {
 	has starship || die "starship is not from a package; delete the binary yourself"
-	sudo dnf remove -y starship
+	sudo dnf remove -y --no-autoremove starship
 	if [[ $(dnf repolist --enabled) == *atim:starship* ]]; then sudo dnf copr disable atim/starship; fi
 }
 

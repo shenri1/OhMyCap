@@ -17,7 +17,7 @@ remove() {
 	# Without its login shell a user can't log in.
 	[[ $(getent passwd "$USER") != *fish ]] || die "fish is your login shell: change it first, in Dotfiles"
 	# kitty stays: it may be the only terminal left.
-	sudo dnf remove -y fish neovim btop fastfetch bat eza du-dust ripgrep fd-find fzf
+	sudo dnf remove -y --no-autoremove fish neovim btop fastfetch bat eza du-dust ripgrep fd-find fzf
 }
 
 main "$@"

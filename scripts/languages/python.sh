@@ -27,7 +27,7 @@ remove() {
 	if command -v uv >/dev/null && uv tool list 2>/dev/null | grep -q '^basedpyright '; then
 		uv tool uninstall basedpyright
 	fi
-	sudo dnf remove -y "${packages[@]}"
+	sudo dnf remove -y --no-autoremove "${packages[@]}"
 }
 
 main "$@"

@@ -18,7 +18,7 @@ remove() {
 		# Zed asks by itself whether to keep the settings.
 		"$bin" --uninstall
 	elif has zed; then
-		sudo dnf remove -y zed
+		sudo dnf remove -y --no-autoremove zed
 	else
 		die "Zed was installed some other way (Flatpak?); remove it that way"
 	fi

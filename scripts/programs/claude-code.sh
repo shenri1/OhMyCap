@@ -29,7 +29,7 @@ REPO
 remove() {
 	local found=
 	if has claude-code; then
-		sudo dnf remove -y claude-code
+		sudo dnf remove -y --no-autoremove claude-code
 		sudo rm -f "$repo"
 		found=1
 	fi

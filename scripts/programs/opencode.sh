@@ -25,7 +25,7 @@ remove() {
 		# Keeps sessions and settings.
 		"$bin" uninstall
 	elif has opencode && [[ ! -e $desktop ]]; then
-		sudo dnf remove -y opencode
+		sudo dnf remove -y --no-autoremove opencode
 	else
 		die "OpenCode is at $(command -v opencode); remove it the way you installed it"
 	fi
