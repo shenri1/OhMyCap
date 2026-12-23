@@ -12,11 +12,10 @@ import (
 )
 
 const (
-	listWidth     = 34
-	historyHeight = 8
-	minWidth      = listWidth
-	minHeight     = historyHeight + 7
-	minPreview    = 30
+	minList = 30
+	maxList = 70
+	sideBy  = 80 // narrower than this, the details go under the list
+	stacked = 14 // the rows that takes; with fewer there is only the list
 )
 
 // ink writes in one palette's colors. Every piece of text sets its background,
@@ -49,129 +48,163 @@ func (i ink) fit(line string, width int) string {
 	return line + i.text("foreground", strings.Repeat(" ", max(0, width-ansi.StringWidth(line))))
 }
 
-// box draws a titled panel. inner colors what is inside it.
-func (i ink) box(title string, focused bool, lines []string, width, height int, inner ink) string {
-	border := func(s string) string {
-		if focused {
-			return i.text("accent", s)
-		}
-		return i.faint(s)
-	}
-	name := i.faint(title)
-	if focused {
-		name = i.bold("accent", title)
-	}
-	name = ansi.Truncate(name, width-5, "…")
-	top := border("╭─ ") + name + border(" "+strings.Repeat("─", max(0, width-5-ansi.StringWidth(name)))+"╮")
-	out := []string{top}
-	for n := range height - 2 {
-		line := ""
-		if n < len(lines) {
-			line = lines[n]
-		}
-		out = append(out, border("│")+inner.fit(line, width-2)+border("│"))
-	}
-	return strings.Join(append(out, border("╰"+strings.Repeat("─", width-2)+"╯")), "\n")
-}
-
 // window returns the first row to show so that the cursor stays in sight.
 func window(cursor, length, rows int) int {
 	return max(0, min(cursor-rows/2, length-rows))
 }
 
+// View draws the tabs, a rule, the list with what is under its cursor, and the
+// status line. A small terminal leaves out the rule first, then the tabs.
 func (m Model) View() string {
-	if m.width == 0 {
+	if m.width == 0 || m.height == 0 {
 		return ""
 	}
 	ui := ink{m.active.Palette, m.active.Palette.Get("background")}
-	if m.width < minWidth || m.height < minHeight {
-		return fmt.Sprintf("The terminal is too small: %dx%d needed", minWidth, minHeight)
+	var out []string
+	if m.height > 1 {
+		out = append(out, ui.fit(m.tabBar(ui), m.width))
 	}
-	body := m.height - 2 // the tabs and the status line
-	left, preview := listWidth, m.width-listWidth
-	if preview < minPreview {
-		left, preview = m.width, 0
+	rows := max(0, m.height-len(out)-1)
+	list := m.width
+	side := !m.help && !m.onHistory() && m.width >= sideBy
+	if side {
+		list = max(minList, min(maxList, m.width*45/100))
 	}
-	column := lipgloss.JoinVertical(lipgloss.Left,
-		m.mainBox(ui, left, body-historyHeight),
-		m.historyBox(ui, left, historyHeight))
+	if m.height > 3 {
+		rows--
+		out = append(out, m.rule(ui, list, side))
+	}
 	switch {
 	case m.help:
-		column = ui.box("Keys", true, m.helpLines(ui), m.width, body, ui)
-	case preview > 0 && m.tab > 0:
-		column = lipgloss.JoinHorizontal(lipgloss.Top, column, m.detailBox(ui, preview, body))
-	case preview > 0:
-		column = lipgloss.JoinHorizontal(lipgloss.Top, column, m.previewBox(ui, preview, body))
+		out = append(out, column(ui, clip(ui, m.helpLines(ui), rows), m.width, rows)...)
+	case m.onHistory():
+		out = append(out, column(ui, m.historyLines(ui, m.width, rows), m.width, rows)...)
+	case side:
+		left := column(ui, m.listLines(ui, list, rows), list, rows)
+		inner, lines := m.sideLines(ui, m.width-list-1)
+		right := column(inner, clip(inner, lines, rows), m.width-list-1, rows)
+		for n := range left {
+			out = append(out, left[n]+ui.faint("│")+right[n])
+		}
+	case rows >= stacked:
+		below := rows * 2 / 5
+		above := rows - below - 1
+		out = append(out, column(ui, m.listLines(ui, m.width, above), m.width, above)...)
+		out = append(out, ui.faint(strings.Repeat("─", m.width)))
+		inner, lines := m.sideLines(ui, m.width)
+		out = append(out, column(inner, clip(inner, lines, below), m.width, below)...)
+	default:
+		out = append(out, column(ui, m.listLines(ui, m.width, rows), m.width, rows)...)
 	}
-	return ui.fit(m.tabBar(ui), m.width) + "\n" + column + "\n" + ui.fit(m.statusLine(ui), m.width)
+	return strings.Join(append(out, ui.fit(m.statusLine(ui), m.width)), "\n")
 }
 
-func (m Model) row(ui ink, p panel, n int, text, extra string, width int) string {
-	if n != m.cursor[p] {
+// column makes exactly rows lines of a width.
+func column(i ink, lines []string, width, rows int) []string {
+	out := make([]string, rows)
+	for n := range out {
+		line := ""
+		if n < len(lines) {
+			line = lines[n]
+		}
+		out[n] = i.fit(line, width)
+	}
+	return out
+}
+
+// clip marks that there is more than what fits.
+func clip(i ink, lines []string, rows int) []string {
+	if len(lines) > rows && rows > 0 {
+		return append(lines[:rows-1], i.faint("  …"))
+	}
+	return lines
+}
+
+// rule separates the tabs from the list, and holds the filter and where the
+// cursor is.
+func (m Model) rule(ui ink, width int, side bool) string {
+	position, filter := "", ""
+	if !m.help {
+		if !m.onPage() || !m.tabs[m.tab].loading {
+			count := len(m.names())
+			position = fmt.Sprintf(" %d/%d ", min(m.cursor+1, count), count)
+		}
+		if m.typing || m.filter != "" {
+			filter = " /" + m.filter
+			if m.typing {
+				filter += "█"
+			}
+			filter = ansi.Truncate(filter+" ", max(0, width-len(position)-2), "…")
+		}
+	}
+	fill := max(0, width-ansi.StringWidth(filter)-len(position)-2)
+	line := ui.faint("─") + ui.bold("accent", filter) + ui.faint(strings.Repeat("─", fill)+position+"─")
+	if side {
+		line = ui.fit(line, width) + ui.faint("┬"+strings.Repeat("─", m.width-width-1))
+	}
+	return ui.fit(line, m.width)
+}
+
+func (m Model) row(ui ink, n int, text, extra string, width int) string {
+	if n != m.cursor {
 		return ui.text("foreground", "  "+text) + ui.faint(extra)
 	}
 	bg := m.active.Palette.Get("selection")
-	if m.focus != p {
-		bg = m.active.Palette.Get("lighter_background")
-	}
 	line := ansi.Truncate("▸ "+text+extra, width, "…")
 	line += strings.Repeat(" ", max(0, width-ansi.StringWidth(line)))
 	return ui.on(bg, palette.Readable(m.active.Palette.Get("bright_foreground"), bg, 4.5), line)
 }
 
-// mainTitle names panel 1, with how many it lists or the filter typed.
-func (m Model) mainTitle(count int) string {
-	if !m.typing && m.filter == "" {
-		return fmt.Sprintf("1 %s (%d)", m.tabName(m.tab), count)
-	}
-	title := "1 " + m.tabName(m.tab) + " /" + m.filter
-	if m.typing {
-		title += "█"
-	}
-	return title
-}
-
-func (m Model) mainBox(ui ink, width, height int) string {
+// listLines is the list of Themes or of a page.
+func (m Model) listLines(ui ink, width, rows int) []string {
 	if m.tab > 0 {
-		return m.entriesBox(ui, width, height)
+		return m.entryLines(ui, width, rows)
 	}
-	list, rows := m.visible(), height-2
+	list := m.visible()
+	if len(list) == 0 {
+		return []string{ui.faint("  no theme matches")}
+	}
 	var lines []string
-	first := window(m.cursor[mainPanel], len(list), rows)
+	first := window(m.cursor, len(list), rows)
 	for n := first; n < min(first+rows, len(list)); n++ {
 		extra := ""
 		if list[n].Name == m.sys.Current() {
 			extra = "  ✓ in use"
 		}
-		lines = append(lines, m.row(ui, mainPanel, n, list[n].Title, extra, width-2))
+		lines = append(lines, m.row(ui, n, list[n].Title, extra, width))
 	}
-	if len(list) == 0 {
-		lines = []string{ui.faint("  no theme matches")}
-	}
-	return ui.box(m.mainTitle(len(list)), m.focus == mainPanel, lines, width, height, ui)
+	return lines
 }
 
-func (m Model) historyBox(ui ink, width, height int) string {
-	rows := height - 2
+func (m Model) historyLines(ui ink, width, rows int) []string {
+	list := m.changes()
+	switch {
+	case len(m.ops) == 0:
+		return []string{ui.faint("  no changes yet")}
+	case len(list) == 0:
+		return []string{ui.faint("  nothing matches")}
+	}
 	var lines []string
-	first := window(m.cursor[historyPanel], len(m.ops), rows)
-	for n := first; n < min(first+rows, len(m.ops)); n++ {
-		op := m.ops[n]
-		lines = append(lines, m.row(ui, historyPanel, n, op.Time.Format("02/01 15:04"), "  "+op.Title, width-2))
+	first := window(m.cursor, len(list), rows)
+	for n := first; n < min(first+rows, len(list)); n++ {
+		op := list[n]
+		lines = append(lines, m.row(ui, n, op.Time.Format("02/01/2006 15:04")+"  "+op.Title, "", width))
 	}
-	if len(m.ops) == 0 {
-		lines = []string{ui.faint("  no changes yet")}
-	}
-	return ui.box(fmt.Sprintf("2 History (%d)", len(m.ops)), m.focus == historyPanel, lines, width, height, ui)
+	return lines
 }
 
-func (m Model) previewBox(ui ink, width, height int) string {
+// sideLines is what is beside the list: the theme under the cursor in its own
+// colors, or the details of the entry.
+func (m Model) sideLines(ui ink, width int) (ink, []string) {
+	if m.tab > 0 {
+		return ui, m.detailLines(ui, width)
+	}
 	t, ok := m.selected()
 	if !ok {
-		return ui.box("Preview", false, nil, width, height, ui)
+		return ui, nil
 	}
 	inner := ink{t.Palette, t.Palette.Get("background")}
-	return ui.box("Preview: "+t.Title, false, previewLines(t, inner, width-2), width, height, inner)
+	return inner, previewLines(t, inner, width)
 }
 
 // previewLines shows a theme the way it will look: a shell, some code and the
@@ -229,18 +262,24 @@ func (m Model) helpLines(ui ink) []string {
 		{"pgup pgdown", "move half a screen"},
 		{"g G", "first, last"},
 		{"[ ] h l ← →", "previous, next page"},
-		{"tab 1 2", "switch panel"},
+		{"shift+tab tab", "previous, next page"},
 		{"/", "filter the list; enter keeps the filter, esc clears it"},
 	}
 	switch {
+	case m.onHistory():
 	case m.tab == 0:
 		keys = append(keys, [2]string{"enter", "apply the selected theme"})
 	default:
 		keys = append(keys, [2]string{"enter", "turn the selected entry on or off"},
 			[2]string{"r", "look at the machine again"})
 	}
-	if m.tab > 0 && m.pages[m.tab-1].Name == "programs" {
-		keys = append(keys, [2]string{"o", "open lazymanager, on its entry"})
+	if m.onPage() {
+		switch m.pages[m.tab-1].Name {
+		case "programs":
+			keys = append(keys, [2]string{"o", "open lazymanager, on its entry"})
+		case "debloat":
+			keys = append(keys, [2]string{"o", "open lazymanager, to search, install and update"})
+		}
 	}
 	keys = append(keys, [][2]string{
 		{"z", "undo the last change"},
@@ -263,8 +302,11 @@ func (m Model) statusLine(ui ink) string {
 	case m.status != "":
 		return ui.text("foreground", " "+m.status)
 	}
-	if m.tab > 0 {
+	switch {
+	case m.onHistory():
+		return ui.faint(" z undo the newest · / filter · [ ] page · ? help · q quit")
+	case m.tab > 0:
 		return ui.faint(" enter change · z undo · r reload · / filter · [ ] page · ? help · q quit")
 	}
-	return ui.faint(" enter apply · z undo · / filter · [ ] page · tab panel · ? help · q quit")
+	return ui.faint(" enter apply · z undo · / filter · [ ] page · ? help · q quit")
 }

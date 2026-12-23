@@ -46,8 +46,11 @@ read -rp 'Press Enter to go back. '
 exit $code`
 
 func (m Model) tabName(tab int) string {
-	if tab == 0 {
+	switch {
+	case tab == 0:
 		return "Themes"
+	case tab > len(m.pages):
+		return "History"
 	}
 	return m.pages[tab-1].Title
 }
@@ -64,12 +67,18 @@ func (m Model) entries() []apply.Entry {
 	return matching(m.tabs[m.tab].entries, m.filter, func(e apply.Entry) string { return e.Title })
 }
 
-// names lists what panel 1 has, to keep the cursor on the same one.
+// names lists what the list has, to keep the cursor on the same one.
 func (m Model) names() []string {
 	var out []string
 	if m.tab == 0 {
 		for _, t := range m.visible() {
 			out = append(out, t.Name)
+		}
+		return out
+	}
+	if m.onHistory() {
+		for _, op := range m.changes() {
+			out = append(out, op.Time.String()+op.Title)
 		}
 		return out
 	}
@@ -80,26 +89,26 @@ func (m Model) names() []string {
 }
 
 func (m Model) selectedName() string {
-	if names := m.names(); m.cursor[mainPanel] < len(names) {
-		return names[m.cursor[mainPanel]]
+	if names := m.names(); m.cursor < len(names) {
+		return names[m.cursor]
 	}
 	return ""
 }
 
 func (m *Model) selectName(name string) {
-	m.cursor[mainPanel] = max(0, slices.Index(m.names(), name))
+	m.cursor = max(0, slices.Index(m.names(), name))
 }
 
 // entry returns the one under the cursor.
 func (m Model) entry() (apply.Entry, bool) {
-	if m.tab == 0 || m.tabs[m.tab].loading {
+	if !m.onPage() || m.tabs[m.tab].loading {
 		return apply.Entry{}, false
 	}
 	list := m.entries()
-	if m.cursor[mainPanel] >= len(list) {
+	if m.cursor >= len(list) {
 		return apply.Entry{}, false
 	}
-	return list[m.cursor[mainPanel]], true
+	return list[m.cursor], true
 }
 
 // show goes to another tab, around the ends.
@@ -108,14 +117,14 @@ func (m *Model) show(tab int) tea.Cmd {
 		m.tabs[m.tab].sel = name
 	}
 	m.tab = (tab + len(m.tabs)) % len(m.tabs)
-	m.filter, m.focus = "", mainPanel
+	m.filter = ""
 	m.selectName(m.tabs[m.tab].sel)
 	m.say("")
 	if m.tab == 0 {
 		m.say(m.greeting())
 		return nil
 	}
-	if m.tabs[m.tab].fresh {
+	if !m.onPage() || m.tabs[m.tab].fresh {
 		return nil
 	}
 	return m.load()
@@ -158,7 +167,7 @@ func (m *Model) stale() {
 // changedPage reloads what is on screen after a change.
 func (m *Model) changedPage() tea.Cmd {
 	m.stale()
-	if m.tab == 0 {
+	if !m.onPage() {
 		return nil
 	}
 	return m.load()
@@ -210,9 +219,18 @@ func (m *Model) changed(msg changed) tea.Cmd {
 	return m.changedPage()
 }
 
-// opens reports whether o opens lazymanager from this entry.
-func (m Model) opens(e apply.Entry) bool {
-	return m.pages[m.tab-1].Name == "programs" && e.Name == "lazymanager" && e.On
+// opens says how o opens lazymanager from this entry, or nil. On Debloat it
+// opens from any entry, on the packages of the system.
+func (m Model) opens(e apply.Entry) []string {
+	switch page := m.pages[m.tab-1].Name; {
+	case page == "programs" && e.Name == "lazymanager" && e.On:
+		return []string{"lazymanager"}
+	case page == "debloat":
+		if _, err := exec.LookPath("lazymanager"); err == nil {
+			return []string{"lazymanager", "--no-project"}
+		}
+	}
+	return nil
 }
 
 // tabBar names the pages. When they don't fit, the first ones leave until the
@@ -244,14 +262,17 @@ func plain(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(ansi.Strip(s), "\t", "    "), "\r", "")
 }
 
-func (m Model) entriesBox(ui ink, width, height int) string {
-	s, list, rows := m.tabs[m.tab], m.entries(), height-2
-	var lines []string
+// entryLines lists the page's entries under their groups.
+func (m Model) entryLines(ui ink, width, rows int) []string {
+	s, list := m.tabs[m.tab], m.entries()
+	var head, lines []string
 	cursorLine, group := 0, ""
 	for n, e := range list {
 		if e.Group != group {
 			group = e.Group
-			lines = append(lines, ui.faint(" "+group))
+			name := ansi.Truncate(group, max(0, width-2), "…")
+			rule := strings.Repeat("─", max(0, width-ansi.StringWidth(name)-3))
+			lines = append(lines, ui.bold("accent", " "+name+" ")+ui.faint(rule))
 		}
 		mark := "   "
 		if e.On {
@@ -259,85 +280,85 @@ func (m Model) entriesBox(ui ink, width, height int) string {
 		} else if e.Locked != "" {
 			mark = "🔒 "
 		}
-		if n == m.cursor[mainPanel] {
+		if n == m.cursor {
 			cursorLine = len(lines)
 		}
-		lines = append(lines, m.row(ui, mainPanel, n, mark+e.Title, "", width-2))
+		lines = append(lines, m.row(ui, n, mark+e.Title, "", width))
 	}
-	var head []string
 	switch {
 	case s.loading:
 		lines = []string{ui.faint("  looking...")}
 	case s.err != nil:
 		head = []string{ui.text("red", "  "+strings.ReplaceAll(plain(s.err.Error()), "\n", "; "))}
-		rows--
+		rows = max(0, rows-1)
 	case len(list) == 0 && m.filter != "":
 		lines = []string{ui.faint("  nothing matches")}
 	case len(list) == 0:
 		lines = []string{ui.faint("  nothing here")}
 	}
 	first := window(cursorLine, len(lines), rows)
-	lines = append(head, lines[first:min(first+rows, len(lines))]...)
-	return ui.box(m.mainTitle(len(list)), m.focus == mainPanel, lines, width, height, ui)
+	return append(head, lines[first:min(first+rows, len(lines))]...)
 }
 
-// detailBox tells about the entry under the cursor and what enter does.
-func (m Model) detailBox(ui ink, width, height int) string {
+// detailLines tells about the entry under the cursor and what enter does.
+func (m Model) detailLines(ui ink, width int) []string {
 	var lines []string
-	add := func(color, text string) {
-		for _, line := range strings.Split(ansi.Wrap(plain(text), width-6, ""), "\n") {
-			lines = append(lines, ui.text("foreground", "  ")+ui.text(color, line))
+	wrap := func(style func(color, s string) string, color, text string) {
+		for _, line := range strings.Split(ansi.Wrap(plain(text), max(1, width-4), ""), "\n") {
+			lines = append(lines, ui.text("foreground", "  ")+style(color, line))
 		}
 	}
+	add := func(color, text string) { wrap(ui.text, color, text) }
 	blank := func() { lines = append(lines, "") }
-	title := "Details"
 	if s := m.tabs[m.tab]; s.err != nil && !s.loading {
 		blank()
 		add("red", s.err.Error())
 	}
-	if e, ok := m.entry(); ok {
-		title = e.Title
-		blank()
-		lines = append(lines, ui.text("foreground", "  ")+ui.bold("bright_foreground", e.Title))
-		state := e.State
-		if state == "" {
-			state = "off"
-			if e.On {
-				state = "on"
-			}
-		}
+	e, ok := m.entry()
+	if !ok {
+		return lines
+	}
+	blank()
+	wrap(ui.bold, "bright_foreground", e.Title)
+	if e.Group != "" {
+		lines = append(lines, ui.faint("  "+plain(e.Group)))
+	}
+	blank()
+	state := e.State
+	if state == "" {
+		state = "off"
 		if e.On {
-			add("green", "✓ "+state)
-		} else {
-			add("foreground", state)
+			state = "on"
 		}
-		for _, about := range e.About {
-			blank()
-			add("foreground", about)
-		}
+	}
+	if e.On {
+		add("green", "✓ "+state)
+	} else {
+		add("foreground", state)
+	}
+	for _, about := range e.About {
 		blank()
-		action := "enter " + e.Does
-		switch {
-		case e.Does != "":
-		case e.On:
-			action = "enter turns it off"
-		default:
-			action = "enter turns it on"
-		}
-		switch {
-		case e.Locked != "":
-			add("orange", "Locked: "+e.Locked)
-		case e.Command != nil:
-			add("accent", action+", in the terminal")
-		case m.pages[m.tab-1].Set != nil:
-			add("accent", action)
-		}
-		if m.opens(e) {
-			add("accent", "o opens lazymanager")
-		}
+		add("foreground", about)
 	}
-	if rows := height - 2; len(lines) > rows {
-		lines = append(lines[:rows-1], ui.faint("  …"))
+	blank()
+	action := "enter " + e.Does
+	switch {
+	case e.Does != "":
+	case e.On:
+		action = "enter turns it off"
+	default:
+		action = "enter turns it on"
 	}
-	return ui.box(title, false, lines, width, height, ui)
+	switch {
+	case e.Locked != "":
+		add("orange", "Locked: "+e.Locked)
+	case e.Command != nil:
+		add("accent", action+", in the terminal")
+	case m.pages[m.tab-1].Set != nil:
+		add("accent", action)
+	}
+	if m.opens(e) != nil {
+		add("accent", "o opens lazymanager")
+	}
+	return lines
 }

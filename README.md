@@ -44,14 +44,14 @@ skipped, and the wallpaper is left alone. There are 27 built in; your own go in 
 
 | Key | Action |
 | --- | --- |
-| `j` `k` / arrows | Move; the preview follows |
-| `[` `]` / `h` `l` / left, right | Previous, next page |
+| `j` `k` / arrows | Move; the preview and the details follow |
+| `pgup` `pgdown` / `g` `G` | Move half a screen; first, last |
+| `[` `]` / `h` `l` / left, right / `shift+tab` `tab` | Previous, next page; History is the last one |
 | `/` | Filter |
 | `enter` | Apply a theme; on the other pages, turn the entry on or off |
 | `r` | Look at the machine again |
-| `o` | On Programs, open lazymanager from its entry, once it is installed |
+| `o` | Open lazymanager, once it is installed: on Programs from its entry, on Debloat from any |
 | `z` | Undo the last change |
-| `tab` / `1` `2` | Switch panel |
 | `?` / `q` | Help / quit |
 
 The same from a script:
@@ -100,21 +100,28 @@ animation speed. Only what is installed is offered. `z` takes these changes back
 
 ## Debloat
 
-Lists the KDE apps and LibreOffice first, then every program of the system, the Flatpaks, and what is in `~/.config`,
-`~/.local/share`, `~/.local/state` and `~/.cache`. 🔒 marks what can't go: what the system needs to start, go online, log in or
-show the desktop, all that depends on, and your keys, passwords and mail. `✓` means already removed.
+Lists the KDE apps, Neovim, Helix and LibreOffice first, then every program of the system, the Flatpaks, and what is in
+`~/.config`, `~/.local/share`, `~/.local/state` and `~/.cache`. 🔒 marks what can't go: what the system needs to start, go
+online, log in or show the desktop, everything those need, and your keys, passwords and mail. `✓` means already removed.
 
 Removing an app of the first list and deleting the files it left behind are two separate steps, each with its own question.
 Konsole can only be removed once kitty is KDE's terminal. Before any removal, dnf rehearses it, and it stops if a locked
-package would go along; otherwise it removes without asking again. Neither step is covered by undo: deleted files are gone.
-The files of the other lists go to the trash instead, where you can restore them. The script behind the removal also runs by
-itself: `scripts/debloat.sh list` and `scripts/debloat.sh remove PACKAGE...`.
+package would go along; otherwise it removes without asking again. The dependencies a program leaves unused stay under
+"Unused dependencies", to read before removing them. Neither step is covered by undo: deleted files are gone. The files of
+the other lists go to the trash instead, where you can restore them. The script behind the removal also runs by itself:
+`scripts/debloat.sh list`, `scripts/debloat.sh clean` and `scripts/debloat.sh remove PACKAGE...`.
+
+To search, install or update packages, `o` opens lazymanager on the packages of the system, and the list is read again when
+you come back. lazymanager does not know the locks, unless you turn on "Locks in every program": it writes
+`/etc/dnf/protected.d/ohmycap.conf`, and dnf then refuses to remove those packages whoever asks. Turn it off before you
+replace a part of the desktop or uninstall ohmycap. From a script, that is `scripts/debloat.sh protect` and
+`scripts/debloat.sh unprotect`.
 
 ## Undo
 
 Before each change, ohmycap saves the files and desktop settings it is about to replace in `~/.local/state/ohmycap/history`.
 `z` takes back the last change, and repeating it goes back to how things were before ohmycap. If you edited one of those files
-since, it asks before dropping your edits.
+since, it asks before dropping your edits. The History tab lists the changes that can be undone, newest first.
 
 Your own configuration stays yours. In `kitty.conf` ohmycap adds one `include` line at the end, and in lazymanager's
 `config.toml` it sets the theme's `name`.

@@ -24,14 +24,6 @@ type System interface {
 	Pages() []apply.Page
 }
 
-type panel int
-
-const (
-	mainPanel panel = iota // the current page
-	historyPanel
-	panels
-)
-
 // question is a pending yes or no. While one is open, other keys wait.
 type question struct {
 	text  string
@@ -44,13 +36,12 @@ type Model struct {
 	themes []theme.Theme
 	ops    []history.Operation
 	pages  []apply.Page
-	tab    int         // 0 is Themes, then the pages
+	tab    int         // 0 is Themes, then the pages, then History
 	tabs   []pageState // one for each tab
 	active theme.Theme // colors the interface itself
 
 	width, height int
-	focus         panel
-	cursor        [panels]int
+	cursor        int
 	filter        string
 	typing        bool // the filter has the keyboard
 	help          bool
@@ -62,7 +53,7 @@ type Model struct {
 
 func New(sys System, themes []theme.Theme, problems []error) Model {
 	m := Model{sys: sys, themes: themes, pages: sys.Pages()}
-	m.tabs = make([]pageState, len(m.pages)+1)
+	m.tabs = make([]pageState, len(m.pages)+2)
 	current := sys.Current()
 	m.status = m.greeting()
 	// Until the first choice the default only colors this window.
@@ -109,7 +100,9 @@ func (m *Model) reloadHistory() {
 		m.fail(err)
 	}
 	m.ops = ops
-	m.cursor[historyPanel] = min(m.cursor[historyPanel], max(0, len(ops)-1))
+	if m.onHistory() {
+		m.cursor = min(m.cursor, max(0, len(m.changes())-1))
+	}
 }
 
 // matching returns the items whose title has the filter in it.
@@ -137,18 +130,21 @@ func (m Model) selected() (theme.Theme, bool) {
 	if m.tab != 0 || len(list) == 0 {
 		return theme.Theme{}, false
 	}
-	return list[m.cursor[mainPanel]], true
+	return list[m.cursor], true
 }
 
-func (m Model) length(p panel) int {
-	if p == historyPanel {
-		return len(m.ops)
-	}
-	return len(m.names())
+// onPage is true on the tabs that list entries of the machine.
+func (m Model) onPage() bool { return m.tab > 0 && m.tab <= len(m.pages) }
+
+func (m Model) onHistory() bool { return m.tab > len(m.pages) }
+
+// changes returns the operations that match the filter, newest first.
+func (m Model) changes() []history.Operation {
+	return matching(m.ops, m.filter, func(op history.Operation) string { return op.Title })
 }
 
 func (m *Model) move(by int) {
-	m.cursor[m.focus] = max(0, min(m.length(m.focus)-1, m.cursor[m.focus]+by))
+	m.cursor = max(0, min(len(m.names())-1, m.cursor+by))
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -233,12 +229,6 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case "?":
 		m.help = true
-	case "tab", "shift+tab":
-		m.focus = (m.focus + 1) % panels
-	case "1":
-		m.focus = mainPanel
-	case "2":
-		m.focus = historyPanel
 	case "j", "down":
 		m.move(1)
 	case "k", "up":
@@ -248,35 +238,34 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "pgup":
 		m.move(-page)
 	case "g", "home":
-		m.move(-m.length(m.focus))
+		m.move(-len(m.names()))
 	case "G", "end":
-		m.move(m.length(m.focus))
-	case "]", "l", "right":
+		m.move(len(m.names()))
+	case "]", "l", "right", "tab":
 		return m, m.show(m.tab + 1)
-	case "[", "h", "left":
+	case "[", "h", "left", "shift+tab":
 		return m, m.show(m.tab - 1)
 	case "r":
-		if m.tab > 0 {
+		if m.onPage() {
 			m.say("")
 			return m, m.load()
 		}
 	case "o":
-		if e, ok := m.entry(); ok && m.focus == mainPanel && m.opens(e) {
+		if e, ok := m.entry(); ok && m.opens(e) != nil {
 			m.busy = true
-			return m, tea.ExecProcess(exec.Command("lazymanager"), func(err error) tea.Msg { return changed{err: err} })
+			command := m.opens(e)
+			return m, tea.ExecProcess(exec.Command(command[0], command[1:]...), func(err error) tea.Msg { return changed{err: err} })
 		}
 	case "/":
-		m.focus, m.typing = mainPanel, true
+		m.typing = true
 	case "esc":
 		name := m.selectedName()
 		m.filter = ""
 		m.selectName(name)
 	case "enter":
-		if m.tab > 0 {
-			if m.focus == mainPanel {
-				return m, m.enter()
-			}
-		} else if t, ok := m.selected(); ok && m.focus == mainPanel {
+		if m.onPage() {
+			return m, m.enter()
+		} else if t, ok := m.selected(); ok {
 			m.busy = true
 			m.say("Applying " + t.Title + "...")
 			return m, func() tea.Msg { return themeApplied{t, m.sys.Theme(t)} }
@@ -307,5 +296,5 @@ func (m *Model) typeFilter(msg tea.KeyMsg) {
 	default:
 		return
 	}
-	m.cursor[mainPanel] = 0
+	m.cursor = 0
 }
