@@ -11,6 +11,6 @@ status() { has papirus-icon-theme; }
 
 install() { sudo dnf install papirus-icon-theme; }
 
-remove() { sudo dnf remove papirus-icon-theme; }
+remove() { sudo dnf remove -y papirus-icon-theme; }
 
 main "$@"

@@ -18,6 +18,6 @@ status() {
 
 install() { sudo dnf install tree-sitter-cli gcc gcc-c++; }
 
-remove() { sudo dnf remove tree-sitter-cli; }
+remove() { sudo dnf remove -y tree-sitter-cli; }
 
 main "$@"

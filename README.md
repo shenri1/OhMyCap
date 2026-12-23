@@ -105,10 +105,10 @@ Lists the KDE apps and LibreOffice first, then every program of the system, the 
 show the desktop, all that depends on, and your keys, passwords and mail. `✓` means already removed.
 
 Removing an app of the first list and deleting the files it left behind are two separate steps, each with its own question.
-Konsole can only be removed once kitty is KDE's terminal. Before any removal, dnf rehearses it, and it stops if a locked package
-would go along. Neither step is covered by undo: deleted files are gone. The files of the other lists go to the trash instead,
-where you can restore them. The script behind the removal also runs by itself: `scripts/debloat.sh list` and
-`scripts/debloat.sh remove PACKAGE...`.
+Konsole can only be removed once kitty is KDE's terminal. Before any removal, dnf rehearses it, and it stops if a locked
+package would go along; otherwise it removes without asking again. Neither step is covered by undo: deleted files are gone.
+The files of the other lists go to the trash instead, where you can restore them. The script behind the removal also runs by
+itself: `scripts/debloat.sh list` and `scripts/debloat.sh remove PACKAGE...`.
 
 ## Undo
 

@@ -14,6 +14,6 @@ status() { has "${packages[@]}"; }
 
 install() { sudo dnf install "${packages[@]}"; }
 
-remove() { sudo dnf remove gcc-c++ clang clang-tools-extra cmake ninja-build gdb valgrind; }
+remove() { sudo dnf remove -y gcc-c++ clang clang-tools-extra cmake ninja-build gdb valgrind; }
 
 main "$@"

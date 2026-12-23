@@ -16,7 +16,7 @@ remove() {
 	local bin prefix unit=/etc/systemd/system/ollama.service
 	bin=$(command -v ollama || echo /usr/local/bin/ollama)
 	if rpm -qf "$bin" &>/dev/null; then
-		sudo dnf remove "$(rpm -qf --qf '%{NAME}' "$bin")"
+		sudo dnf remove -y "$(rpm -qf --qf '%{NAME}' "$bin")"
 		return
 	fi
 	case $bin in

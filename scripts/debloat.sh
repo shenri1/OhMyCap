@@ -99,7 +99,8 @@ remove() {
 	printf '%s\n' "$out"
 	[[ -z $kept ]] || die "this would remove packages the system needs ($kept): nothing was removed"
 
-	sudo dnf remove "$@"
+	# The caller asked already, and the rehearsal passed.
+	sudo dnf remove -y "$@"
 }
 
 case ${1:-} in

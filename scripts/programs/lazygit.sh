@@ -14,7 +14,7 @@ install() { sudo dnf install lazygit; }
 remove() {
 	local package
 	package=$(rpm -qf --qf '%{NAME}' "$(command -v lazygit)") || die "lazygit is not from a package; delete $(command -v lazygit) yourself"
-	sudo dnf remove "$package"
+	sudo dnf remove -y "$package"
 }
 
 main "$@"

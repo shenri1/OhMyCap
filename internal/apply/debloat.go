@@ -442,7 +442,7 @@ func (s System) flatpakEntries() ([]Entry, error) {
 		}
 		entries = append(entries, Entry{Name: flatpakPrefix + f[1], Title: f[2], Group: "Flatpak",
 			About: []string{f[1]}, Does: "removes it", State: "installed",
-			Command: []string{"flatpak", "uninstall", where, f[1]},
+			Command: []string{"flatpak", "uninstall", "-y", where, f[1]},
 			Ask:     "Remove " + f[2] + "? z can't take this back."})
 	}
 	return entries, nil

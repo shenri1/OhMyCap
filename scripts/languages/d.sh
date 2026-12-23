@@ -39,7 +39,7 @@ remove() {
 		rm -f "$link"
 		rm -rf "$dir"
 	fi
-	sudo dnf remove ldc dub
+	sudo dnf remove -y ldc dub
 }
 
 main "$@"
