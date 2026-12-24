@@ -9,7 +9,7 @@ source "$(dirname "$0")/../lib.sh"
 
 status() { command -v lazygit >/dev/null; }
 
-install() { sudo dnf install lazygit; }
+install() { sudo dnf install lazygit -y; }
 
 remove() {
 	local package

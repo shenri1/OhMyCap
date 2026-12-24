@@ -10,8 +10,8 @@ source "$(dirname "$0")/../lib.sh"
 status() { command -v starship >/dev/null || [[ -x $HOME/.local/bin/starship ]]; }
 
 install() {
-	sudo dnf copr enable atim/starship
-	sudo dnf install starship
+	sudo dnf copr enable atim/starship -y
+	sudo dnf install starship -y
 }
 
 remove() {

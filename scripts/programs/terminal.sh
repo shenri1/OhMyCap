@@ -11,7 +11,7 @@ packages=(fish kitty neovim btop fastfetch bat eza du-dust ripgrep fd-find fzf)
 
 status() { has "${packages[@]}"; }
 
-install() { sudo dnf install "${packages[@]}"; }
+install() { sudo dnf install "${packages[@]} -y"; }
 
 remove() {
 	# Without its login shell a user can't log in.

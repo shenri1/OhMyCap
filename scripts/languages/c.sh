@@ -12,7 +12,7 @@ packages=(gcc gcc-c++ clang clang-tools-extra cmake ninja-build make gdb valgrin
 
 status() { has "${packages[@]}"; }
 
-install() { sudo dnf install "${packages[@]}"; }
+install() { sudo dnf install "${packages[@]} -y"; }
 
 remove() { sudo dnf remove -y --no-autoremove gcc-c++ clang clang-tools-extra cmake ninja-build gdb valgrind; }
 

@@ -14,7 +14,7 @@ link=$HOME/.local/bin/serve-d
 status() { has ldc dub && command -v serve-d >/dev/null; }
 
 install() {
-	sudo dnf install ldc dub jq
+	sudo dnf install ldc dub jq -y
 	# A serve-d that isn't ours stays as it is.
 	if command -v serve-d >/dev/null && [[ $(command -v serve-d) != "$link" || $(readlink "$link") != "$dir/serve-d" ]]; then
 		say "serve-d is already installed: $(command -v serve-d)"

@@ -11,7 +11,7 @@ packages=(golang delve gopls libtree-sitter-go)
 
 status() { has "${packages[@]}"; }
 
-install() { sudo dnf install "${packages[@]}"; }
+install() { sudo dnf install "${packages[@]} -y"; }
 
 remove() { sudo dnf remove -y --no-autoremove "${packages[@]}"; }
 

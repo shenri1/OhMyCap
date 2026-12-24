@@ -6,7 +6,7 @@
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
 source "$(dirname "$0")/../lib.sh"
-
+# TODO: GIVE THE USER OPTIONS TO DOWNLOAD NERD FONTS
 dir=$HOME/.local/share/fonts/JetBrainsMonoNerd
 releases=https://github.com/ryanoasis/nerd-fonts/releases
 

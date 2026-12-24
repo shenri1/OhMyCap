@@ -3,8 +3,8 @@
   "logo": {
     "type": "kitty-direct",
     "source": "@LOGO@",
-    "height": 30,
-    "width": 30,
+    "height": 15,
+    "width": 15,
     "padding": {
       "right": 2
     }

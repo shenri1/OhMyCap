@@ -16,7 +16,7 @@ status() {
 		command -v g++ >/dev/null
 }
 
-install() { sudo dnf install tree-sitter-cli gcc gcc-c++; }
+install() { sudo dnf install tree-sitter-cli gcc gcc-c++ -y; }
 
 remove() { sudo dnf remove -y --no-autoremove tree-sitter-cli; }
 

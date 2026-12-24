@@ -17,7 +17,7 @@ install() {
 	if ! command -v rustup >/dev/null; then
 		! has rust || die "Fedora's rust package gets in the way of rustup: remove it first"
 		# gcc links what rustc compiles.
-		sudo dnf install rustup gcc
+		sudo dnf install rustup gcc -y
 		rustup-init --no-modify-path
 	fi
 	rustup show active-toolchain &>/dev/null || rustup default stable

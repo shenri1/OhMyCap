@@ -10,8 +10,8 @@ source "$(dirname "$0")/../lib.sh"
 status() { command -v helium >/dev/null || has helium-bin; }
 
 install() {
-	sudo dnf copr enable imput/helium
-	sudo dnf install helium-bin
+	sudo dnf copr enable imput/helium -y
+	sudo dnf install helium-bin -y
 }
 
 remove() {

@@ -16,7 +16,7 @@ url=https://download.eclipse.org/jdtls/milestones
 status() { has "${packages[@]}" && command -v jdtls >/dev/null; }
 
 install() {
-	sudo dnf install "${packages[@]}"
+	sudo dnf install "${packages[@]} -y"
 	# A jdtls that isn't ours stays as it is.
 	if command -v jdtls >/dev/null && [[ $(readlink -f "$(command -v jdtls)") != "$(readlink -f "$dir")"/* ]]; then
 		say "jdtls is already installed: $(command -v jdtls)"

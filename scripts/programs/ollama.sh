@@ -4,6 +4,7 @@
 # Source: Official installer, https://ollama.com/install.sh
 # Note: Installs only: no models, no settings. The service is enabled, and you join the ollama group.
 # Note: The Radeon RX 7600 is supported by ROCm, which the installer downloads and gives the render and video groups. Vulkan also works.
+# TODO: THE RX 7600 IS MAINTAINER GPU, DO IT FOR OTHERS
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
 source "$(dirname "$0")/../lib.sh"

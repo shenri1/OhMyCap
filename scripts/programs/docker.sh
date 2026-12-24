@@ -17,7 +17,7 @@ install() {
 	[[ -e $repo ]] || sudo dnf config-manager addrepo --from-repofile https://download.docker.com/linux/fedora/docker-ce.repo
 	say "If dnf asks about Docker's key, the fingerprint must be:"
 	echo "060A 61C5 1B55 8A7F 742B 77AA C52F EB6B 621E 9F35"
-	sudo dnf install "${packages[@]}"
+	sudo dnf install "${packages[@]}" -y
 	sudo systemctl enable --now docker
 	[[ " $(id -nG "$USER") " == *" docker "* ]] && return
 	say "The docker group lets you run docker without sudo. It equals root: a container can change any file."
