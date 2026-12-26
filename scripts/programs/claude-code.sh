@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Title: Claude Code
 # Group: Editors and AI
-# Source: Anthropic's dnf repository, stable channel, https://code.claude.com/docs/en/setup
-# Note: Updates come with dnf upgrade.
+# Source: Official installer, https://claude.ai/install.sh
+# Note: It goes to ~/.local and updates itself. To move from the dnf package, remove it here and install again.
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
 source "$(dirname "$0")/../lib.sh"
@@ -12,22 +12,11 @@ native=$HOME/.local/bin/claude
 
 status() { command -v claude >/dev/null || [[ -x $native ]]; }
 
-install() {
-	sudo tee "$repo" >/dev/null <<'REPO'
-[claude-code]
-name=Claude Code
-baseurl=https://downloads.claude.ai/claude-code/rpm/stable
-enabled=1
-gpgcheck=1
-gpgkey=https://downloads.claude.ai/keys/claude-code.asc
-REPO
-	say "When dnf asks about the key, the fingerprint must be:"
-	echo "31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE"
-	sudo dnf install claude-code
-}
+install() { run_remote https://claude.ai/install.sh; }
 
 remove() {
 	local found=
+	# From dnf, as ohmycap installed it before.
 	if has claude-code; then
 		sudo dnf remove -y --no-autoremove claude-code
 		sudo rm -f "$repo"
