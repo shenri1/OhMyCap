@@ -19,7 +19,7 @@ status() {
 }
 
 install() {
-	sudo dnf install "${packages[@]} -y"
+	sudo dnf install "${packages[@]}" -y
 	command -v basedpyright-langserver >/dev/null || uv tool install basedpyright
 }
 
