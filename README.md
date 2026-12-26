@@ -79,6 +79,10 @@ text and code files. The font is OpenMono Nerd, with the icons of JetBrainsMono,
 one of yours; `z` brings it back. fish can also become your login shell. That is done with `chsh`, which `z` does not cover.
 The programs themselves are installed from Programs.
 
+Neovim runs [LazyVim](https://www.lazyvim.org), which downloads its plugins on the first start. It uses the language servers
+of Languages, and the Tree-sitter entry there builds its parsers. Your own plugins go in new files in
+`~/.config/nvim/lua/plugins`, and your keys in `~/.config/nvim/lua/config/keymaps.lua`; ohmycap leaves those alone.
+
 ## Languages
 
 Installs Python, Java, Go, C and C++, D, Node.js (with pnpm) and Rust, each with its language server, for Zed and Neovim to

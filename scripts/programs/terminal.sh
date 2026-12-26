@@ -2,12 +2,12 @@
 # Title: Terminal kit
 # Group: Terminal
 # Source: Fedora
-# Note: fish, kitty, Neovim, btop, fastfetch, and what the fish aliases call: bat, eza and dust.
+# Note: fish, kitty, Neovim, btop, fastfetch, and what the fish aliases call: bat, eza and dust. LazyVim needs git, which stays when this is removed.
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
 source "$(dirname "$0")/../lib.sh"
 
-packages=(fish kitty neovim btop fastfetch bat eza du-dust ripgrep fd-find fzf)
+packages=(fish kitty neovim git btop fastfetch bat eza du-dust ripgrep fd-find fzf)
 
 status() { has "${packages[@]}"; }
 

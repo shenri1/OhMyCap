@@ -48,9 +48,13 @@ func (s System) dotfileSets() []dotfileSet {
 			func(p palette.Palette) ([]dotfile, error) {
 				return []dotfile{s.colorFile("zed", p), whole(config("zed", "settings.json"), "zed.json")}, nil
 			}},
-		{"neovim", "Neovim", "Programs", "nvim", "A small init.lua: LSP, completion and tree-sitter",
+		{"neovim", "Neovim", "Programs", "nvim", "LazyVim, in the colors of the theme, with the language servers of Languages. The first start downloads the plugins; Tree-sitter, in Languages, builds the parsers",
 			func(p palette.Palette) ([]dotfile, error) {
-				return []dotfile{s.colorFile("neovim", p), whole(config("nvim", "init.lua"), "init.lua")}, nil
+				files := []dotfile{s.colorFile("neovim", p)}
+				for _, name := range []string{"init.lua", "lua/config/lazy.lua", "lua/config/options.lua", "lua/plugins/ohmycap.lua"} {
+					files = append(files, whole(config("nvim", name), "nvim/"+name))
+				}
+				return files, nil
 			}},
 		{"btop", "btop", "Programs", "btop", "Theme colors, true color and vim keys",
 			func(p palette.Palette) ([]dotfile, error) {
