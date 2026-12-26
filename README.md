@@ -100,7 +100,7 @@ animation speed. Only what is installed is offered. `z` takes these changes back
 
 ## Debloat
 
-Lists the KDE apps, Neovim, Helix and LibreOffice first, then every program of the system, the Flatpaks, and what is in
+Lists the KDE apps, Neovim and LibreOffice first, then every program of the system, the Flatpaks, and what is in
 `~/.config`, `~/.local/share`, `~/.local/state` and `~/.cache`. 🔒 marks what can't go: what the system needs to start, go
 online, log in or show the desktop, everything those need, and your keys, passwords and mail. `✓` means already removed.
 

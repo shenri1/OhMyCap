@@ -41,11 +41,11 @@ func plain(name, title string, more ...string) bloat {
 }
 
 var bloatApps = []bloat{
+	/*Obs.: Konsole, at first, should NOT be removed.*/
 	{name: "konsole", title: "Konsole", packages: []string{"konsole"}, extra: []string{"config/konsolesshconfig"}},
 	{name: "kate", title: "Kate", packages: []string{"kate", "kate-plugins"}, data: []string{"kate"},
 		extra: []string{"config/kate-externaltoolspluginrc"}},
 	{name: "neovim", title: "Neovim", packages: []string{"neovim"}, data: []string{"nvim"}},
-	plain("helix", "Helix"),
 	plain("kdenlive", "Kdenlive"),
 	{name: "kdeconnect", title: "KDE Connect",
 		packages: []string{"kde-connect", "kdeconnectd", "kde-connect-libs", "kde-connect-nautilus"},
