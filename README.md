@@ -92,7 +92,8 @@ Each script in `scripts/languages` also runs by itself: `scripts/languages/go.sh
 ## Programs
 
 Optional programs: Docker, lazydocker, lazygit, lazymanager, a terminal kit (fish, kitty, Neovim, btop, fastfetch), Starship,
-Zed, OpenCode, Claude Code, Hermes Agent, Ollama, Helium, Papirus icons, and the OpenMono Nerd and JetBrainsMono Nerd fonts.
+Zed, OpenCode, Claude Code, Hermes Agent, Ollama, Helium, icons (Papirus, Newaita-reborn, Flatery and
+WhiteSur; choose which to use in KDE), and the OpenMono Nerd and JetBrainsMono Nerd fonts.
 Each entry names its source, including third-party repositories and installers. The script gets the terminal, so `sudo`,
 `dnf` and the installers can ask their own questions. Installs are not covered by undo: remove the entry instead. Each script
 in `scripts/programs` also runs by itself: `scripts/programs/docker.sh install|remove|status`.
