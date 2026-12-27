@@ -165,7 +165,8 @@ func (s System) kdeItems() ([]kdeItem, error) {
 			[]string{"General/font", "General/menuFont", "General/toolBarFont", "General/smallestReadableFont", "WM/activeFont"},
 			[]string{"OpenMono Nerd", "Noto Sans", "Inter", "IBM Plex Sans", "Cantarell", "Adwaita Sans"})
 		fonts("Fixed-width font", "General/fixed", []string{"General/fixed"},
-			[]string{"OpenMono Nerd", "JetBrainsMono Nerd Font Mono", "Hack", "Fira Code", "Cascadia Code", "Noto Sans Mono"})
+			[]string{"OpenMono Nerd", "JetBrainsMono Nerd Font Mono", "CaskaydiaCove NFM", "FiraCode Nerd Font Mono", "GeistMono NFM",
+				"Hack Nerd Font Mono", "SauceCodePro NFM", "VictorMono NFM", "Hack", "Fira Code", "Cascadia Code", "Noto Sans Mono"})
 	}
 
 	// In automatic mode the decoration picks the size, so none is marked.

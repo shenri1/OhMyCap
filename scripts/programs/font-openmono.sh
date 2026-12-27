@@ -2,7 +2,8 @@
 # Title: OpenMono Nerd
 # Group: Desktop
 # Source: GitHub release, https://github.com/anomalyco/openmono
-# Note: The font of kitty, Zed and the desktop. It goes to ~/.local/share/fonts, after its checksum is verified.
+# Note: The font of kitty, Zed and the desktop.
+# Note: Shows a demo in a kitty window and asks before installing. It goes to ~/.local/share/fonts, after its checksum is verified.
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
 source "$(dirname "$0")/../lib.sh"
@@ -24,9 +25,8 @@ install() {
 	[[ $sum == sha256:* && $url == https://github.com/anomalyco/openmono/* ]] || die "could not find the font and its checksum in the latest release"
 	fetch "$url" "$tmp/font.zip"
 	echo "${sum#sha256:}  $tmp/font.zip" | sha256sum -c --quiet || die "checksum mismatch for ${url##*/}"
-	mkdir -p "$dir"
-	unzip -qoj "$tmp/font.zip" '*.ttf' '*.txt' -d "$dir"
-	fc-cache -f "$dir"
+	unzip -qoj "$tmp/font.zip" '*.ttf' '*.txt' -d "$tmp/font"
+	offer_font "$tmp/font" 'OpenMono Nerd' "$dir"
 }
 
 remove() {
