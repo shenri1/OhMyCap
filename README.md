@@ -85,7 +85,7 @@ of Languages, and the Tree-sitter entry there builds its parsers. Your own plugi
 
 ## Languages
 
-Installs Python, Java, Go, C and C++, D, Node.js (with pnpm) and Rust, each with its language server, for Zed and Neovim to
+Installs Python, Java, Go, C and C++, D, Lua, Node.js (with pnpm) and Rust, each with its language server, for Zed and Neovim to
 share, and tree-sitter. The entry says where everything comes from. Installs are not covered by undo: remove the entry instead.
 Each script in `scripts/languages` also runs by itself: `scripts/languages/go.sh install|remove|status`.
 

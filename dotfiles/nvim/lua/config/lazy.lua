@@ -21,6 +21,7 @@ for _, s in ipairs({
   { 'gopls', 'gopls', 'go' },
   { 'clangd', 'clangd', 'clangd' },
   { 'serve-d', 'serve_d' },
+  { 'lua-language-server', 'lua_ls' },
   { 'vtsls', 'vtsls', 'typescript' },
   { 'rust-analyzer', 'rust_analyzer', 'rust' },
 }) do
