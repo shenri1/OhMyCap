@@ -65,11 +65,11 @@ func (s System) dotfileSets() []dotfileSet {
 				}
 				return []dotfile{s.colorFile("btop", p), {path: path, data: []byte(text), edit: true}}, err
 			}},
-		{"fastfetch", "fastfetch", "Programs", "fastfetch", "System summary with the loboguara logo",
+		{"fastfetch", "fastfetch", "Programs", "fastfetch", "System summary with a straw hat",
 			func(palette.Palette) ([]dotfile, error) {
-				logo := config("fastfetch", "loboguara.png")
+				logo := config("fastfetch", "cap.txt")
 				data := bytes.Replace(dotfiles.Read("fastfetch.jsonc"), []byte("@LOGO@"), []byte(logo), 1)
-				return []dotfile{whole(logo, "loboguara.png"), {path: config("fastfetch", "config.jsonc"), data: data}}, nil
+				return []dotfile{whole(logo, "cap.txt"), {path: config("fastfetch", "config.jsonc"), data: data}}, nil
 			}},
 		{"fonts", "OpenMono as monospace", "Defaults", "fc-list", "Programs that ask for a monospace font get OpenMono Nerd, then JetBrainsMono; both fonts are in Programs",
 			func(palette.Palette) ([]dotfile, error) {
